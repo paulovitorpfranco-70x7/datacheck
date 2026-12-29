@@ -15,6 +15,9 @@ import {
  * O catálogo não é compartilhado: custo médio e curva ABC são dados de cada
  * empresa. O mesmo EAN pode existir em empresas diferentes.
  */
+/** O driver do PostgreSQL devolve decimal como texto. */
+const decimalAsNumber = { to: (value: number) => value, from: (value: string) => Number(value) };
+
 @Entity('products')
 @Unique('UQ_products_tenant_ean', ['tenantId', 'ean'])
 export class Product {
@@ -30,7 +33,7 @@ export class Product {
     @Column({ type: 'varchar', length: 255 })
     description!: string;
 
-    @Column({ type: 'decimal', precision: 10, scale: 2, name: 'averageCost' })
+    @Column({ type: 'decimal', precision: 10, scale: 2, name: 'averageCost', transformer: decimalAsNumber })
     averageCost!: number;
 
     @Index()

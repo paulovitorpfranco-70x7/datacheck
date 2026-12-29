@@ -41,7 +41,7 @@ flowchart LR
 ```
 
 **Interface:** React 18, TypeScript, Vite, Tailwind, shadcn/ui.
-**API:** NestJS 10, TypeORM, PostgreSQL, JWT com renovação de token, limite de tentativas de login, Swagger.
+**API:** NestJS 11, TypeORM, PostgreSQL, JWT com renovação de token, limite de tentativas de login, Swagger.
 **Organização:** o módulo de usuários separa domínio, casos de uso e infraestrutura. Lotes e retiradas ainda não.
 
 ## Quatro trechos para começar
@@ -125,7 +125,6 @@ Os testes de integração sobem a API com um PostgreSQL de verdade. Eles cobrem 
 
 - A separação entre empresas é feita nas consultas da API e coberta por testes, não por regras do banco (RLS).
 - As tabelas carregam todos os lotes com estoque de uma vez. Para lojas com muitos milhares de lotes, a busca deve passar para a API.
-- A API ainda usa o NestJS 10; parte dos avisos do `npm audit` só some na versão 11.
 - Um usuário desativado não renova a sessão, mas o acesso atual vale até o token expirar.
 - O aviso diário de vencimento depende de um servidor sempre ligado. Na Vercel, precisa de um agendador externo.
 

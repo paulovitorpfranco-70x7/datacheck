@@ -14,7 +14,7 @@ describe('Catálogo de produtos', () => {
     it('cada empresa vê e altera só o próprio catálogo', async () => {
         const { body } = await t.as('managerB1').get(`/products/${t.ean}`).expect(200);
         expect(body.product.id).toBe(t.products.B);
-        expect(Number(body.product.averageCost)).toBe(6);
+        expect(body.product.averageCost).toBe(6);
 
         await t.as('managerB1').put(`/products/${t.products.A}`, { description: 'Alterado' }).expect(404);
         await t.as('supervisorB').delete(`/products/${t.products.A}`).expect(404);
@@ -71,7 +71,7 @@ describe('Catálogo de produtos', () => {
             });
 
             const created = await t.as('managerA1').get('/products/2000000000046').expect(200);
-            expect(created.body.product).toMatchObject({ averageCost: '1018.30', stockCurve: 'B' });
+            expect(created.body.product).toMatchObject({ averageCost: 1018.3, stockCurve: 'B' });
 
             const other = await t.as('managerB1').get(`/products/${t.ean}`).expect(200);
             expect(other.body.product.description).not.toBe('Dipirona atualizada');

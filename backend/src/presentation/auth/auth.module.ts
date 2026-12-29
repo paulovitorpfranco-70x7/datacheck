@@ -7,7 +7,7 @@
 
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { JwtModule, JwtService } from '@nestjs/jwt';
+import { JwtModule, JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 
 // Domain (não precisa registrar, são POJO puros)
@@ -70,7 +70,7 @@ import { TenantContextInterceptor } from './interceptors/tenant-context.intercep
                 }
                 return {
                     secret: secret,
-                    signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || '8h' },
+                    signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN || '8h') as JwtSignOptions['expiresIn'] },
                 };
             },
         }),

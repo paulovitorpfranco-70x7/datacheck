@@ -4,6 +4,9 @@ import path from "path";
 
 // https://vitejs.dev/config/
 
+// Os testes rodam no fuso em que o sistema é usado; a CI roda em UTC
+if (process.env.VITEST) process.env.TZ = "America/Sao_Paulo";
+
 export default defineConfig({
   server: {
     host: "::",

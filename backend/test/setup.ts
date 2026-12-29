@@ -5,6 +5,7 @@
  * "_test": os testes apagam as tabelas antes de cada arquivo.
  */
 process.env.NODE_ENV = 'test';
+process.env.TZ = 'America/Sao_Paulo'; // onde o sistema é usado; a CI roda em UTC
 process.env.JWT_SECRET = 'apenas-para-testes';
 process.env.JWT_EXPIRES_IN = '1h';
 

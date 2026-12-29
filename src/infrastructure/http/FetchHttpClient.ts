@@ -25,6 +25,7 @@
  * - timeout avançado
  */
 
+import { HttpError } from './HttpError';
 import type { HttpClient, HttpRequest, HttpResponse } from './HttpClient';
 
 /**
@@ -41,7 +42,7 @@ export class FetchHttpClient implements HttpClient {
      *
      * @param request - Configuração da requisição (method, url, headers, body)
      * @returns Promise com a resposta HTTP tipada
-     * @throws Error se o status HTTP não for 2xx
+     * @throws HttpError se o status HTTP não for 2xx
      *
      * @example
      * ```typescript
@@ -91,23 +92,14 @@ export class FetchHttpClient implements HttpClient {
         // Tratar erro HTTP (status não-2xx)
         // ═══════════════════════════════════════════════════════════
         if (!response.ok) {
-            let errorBody: any;
+            let body: unknown;
             try {
-                const text = await response.text();
-                errorBody = text ? JSON.parse(text) : undefined;
+                body = await response.json();
             } catch {
-                // Se falhar o parse, mantermos undefined
+                // Resposta sem JSON: o erro segue só com o status
             }
 
-            const error = new Error(
-                `HTTP ${response.status}: ${response.statusText}`
-            );
-            // @ts-ignore - Anexando dados extras ao erro
-            error.statusCode = response.status;
-            // @ts-ignore
-            error.body = errorBody;
-
-            throw error;
+            throw new HttpError(response.status, response.statusText, body);
         }
 
         // ═══════════════════════════════════════════════════════════

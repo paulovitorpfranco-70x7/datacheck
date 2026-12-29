@@ -8,7 +8,7 @@
 /**
  * User roles in the system.
  */
-export type UserRole = 'employee' | 'manager' | 'admin';
+export type UserRole = 'employee' | 'store_manager' | 'supervisor' | 'system_admin';
 
 /**
  * Authenticated user data.

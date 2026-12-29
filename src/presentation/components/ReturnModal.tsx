@@ -15,6 +15,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
 import { AlertTriangle } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { toast } from '../hooks/use-toast';
+import { formatDate, parseDateOnly } from '@/lib/dateOnly';
+import { errorMessage } from '@/infrastructure/http/HttpError';
 
 interface ReturnModalProps {
     open: boolean;
@@ -26,14 +28,13 @@ interface ReturnModalProps {
             expirationDate: string;
             product: {
                 ean: string;
-                name: string;
+                description: string;
             };
         };
     } | null;
     onConfirm: (data: {
         withdrawalId: string;
         returnedQuantity: number;
-        returnedBy: string;
         returnedDate: string;
         returnReason?: string;
     }) => Promise<void>;
@@ -47,7 +48,7 @@ export default function ReturnModal({ open, onClose, withdrawal, onConfirm }: Re
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const daysRemaining = withdrawal
-        ? differenceInDays(new Date(withdrawal.batch.expirationDate), new Date())
+        ? differenceInDays(parseDateOnly(withdrawal.batch.expirationDate), new Date())
         : 0;
 
     const isExpired = daysRemaining < 0;
@@ -73,7 +74,6 @@ export default function ReturnModal({ open, onClose, withdrawal, onConfirm }: Re
                 withdrawalId: withdrawal.id,
                 returnedQuantity,
                 returnedDate: date,
-                returnedBy: 'Usuário Atual', // Provisório, o service já sobrepõe
                 returnReason: returnReason,
             });
 
@@ -83,18 +83,12 @@ export default function ReturnModal({ open, onClose, withdrawal, onConfirm }: Re
             setConfirmed(false);
             setDate(format(new Date(), 'yyyy-MM-dd'));
             onClose();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Erro ao retornar produto:', error);
-
-            // Tentar extrair mensagem amigável do backend
-            const backendMessage = error.body?.message || error.body?.error || error.message;
-            const displayMessage = Array.isArray(backendMessage)
-                ? backendMessage[0]
-                : backendMessage;
 
             toast({
                 title: "Erro ao retornar",
-                description: displayMessage || "Erro ao retornar produto",
+                description: errorMessage(error, "Erro ao retornar produto"),
                 variant: "destructive",
             });
         } finally {
@@ -129,9 +123,9 @@ export default function ReturnModal({ open, onClose, withdrawal, onConfirm }: Re
                         <AlertTriangle className="w-4 h-4" />
                         <AlertTitle>Verificação Obrigatória</AlertTitle>
                         <AlertDescription>
-                            <p className="font-medium">{withdrawal.batch.product.name}</p>
+                            <p className="font-medium">{withdrawal.batch.product.description}</p>
                             <p className="text-sm mt-1">
-                                Validade: {format(new Date(withdrawal.batch.expirationDate), 'dd/MM/yyyy')}
+                                Validade: {formatDate(withdrawal.batch.expirationDate, 'dd/MM/yyyy')}
                                 {' '}
                                 <span className={
                                     isExpired
@@ -145,7 +139,7 @@ export default function ReturnModal({ open, onClose, withdrawal, onConfirm }: Re
                             </p>
                             {isExpired && (
                                 <p className="text-status-expired font-bold mt-2">
-                                    ❌ PRODUTO VENCIDO - NÃO PODE RETORNAR À VENDA
+                                    PRODUTO VENCIDO - NÃO PODE RETORNAR À VENDA
                                 </p>
                             )}
                         </AlertDescription>

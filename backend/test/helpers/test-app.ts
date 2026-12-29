@@ -40,7 +40,7 @@ export class TestApp {
     readonly tenants = { A: randomUUID(), B: randomUUID() };
     readonly stores: Record<StoreName, string> = { A1: randomUUID(), A2: randomUUID(), B1: randomUUID() };
     readonly users = {} as Record<Person, string>;
-    productId!: string;
+    readonly products = {} as Record<'A' | 'B', string>;
     readonly ean = '2000000000015';
 
     private constructor(
@@ -117,7 +117,7 @@ export class TestApp {
     async createBatch(owner: Person, data: Partial<Batch> = {}): Promise<Batch> {
         const { tenant, store } = PEOPLE[owner];
         return this.db.getRepository(Batch).save({
-            productId: this.productId,
+            productId: this.products[tenant],
             quantity: 100,
             expirationDate: inDays(200),
             batchNumber: `LOTE-${randomUUID().slice(0, 8)}`,
@@ -156,18 +156,20 @@ export class TestApp {
             this.users[person as Person] = user.id;
         }
 
-        const product = await this.db.getRepository(Product).save({
-            ean: this.ean,
-            description: 'Dipirona 500mg 10 comprimidos',
-            averageCost: 4.5,
-            stockCurve: 'A' as const,
-        });
-        this.productId = product.id;
+        // Mesmo EAN nas duas empresas, com custos diferentes
+        for (const [tenant, averageCost] of [['A', 4.5], ['B', 6]] as const) {
+            const product = await this.db.getRepository(Product).save({
+                tenantId: this.tenants[tenant],
+                ean: this.ean,
+                description: 'Dipirona 500mg 10 comprimidos',
+                averageCost,
+                stockCurve: 'A' as const,
+            });
+            this.products[tenant] = product.id;
+        }
     }
 }
 
-export function inDays(days: number): Date {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return date;
+export function inDays(days: number): string {
+    return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }

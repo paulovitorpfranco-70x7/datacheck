@@ -14,14 +14,12 @@ describe('Retiradas e estoque', () => {
         batchId,
         withdrawnQuantity,
         withdrawnDate: '2026-01-15',
-        withdrawnBy: 'Pessoa de teste',
         reason: 'Vencido',
     });
 
     const returned = (returnedQuantity: number) => ({
         returnedQuantity,
         returnedDate: '2026-01-16',
-        returnedBy: 'Pessoa de teste',
     });
 
     it('baixa o estoque ao retirar e repõe ao devolver', async () => {
@@ -107,6 +105,20 @@ describe('Retiradas e estoque', () => {
         expect(body.data.storeId).toBe(t.stores.A2);
     });
 
+    it('registra quem fez pelo login, e não pelo que vier no corpo', async () => {
+        const batch = await t.createBatch('managerA1');
+        const client = t.as('managerA1');
+        const { body } = await client.post('/withdrawals', { ...payload(batch.id, 2), withdrawnBy: 'Outra pessoa' }).expect(201);
+        expect(body.data.withdrawnBy).toBe('managerA1');
+
+        const back = await t.as('supervisorA').patch(`/withdrawals/${body.data.id}/return`, returned(2)).expect(200);
+        expect(back.body.data.returnedBy).toBe('supervisorA');
+
+        const list = await client.get('/batches?limit=100').expect(200);
+        const listed = list.body.data.find((item: any) => item.id === batch.id);
+        expect(listed.lastReturnDate).toBe('2026-01-16');
+    });
+
     it('calcula a perda só do que foi descartado', async () => {
         const batch = await t.createBatch('managerB1', { quantity: 10 });
         const client = t.as('managerB1');
@@ -115,7 +127,7 @@ describe('Retiradas e estoque', () => {
         await client.patch(`/withdrawals/${discarded.body.data.id}/discard`).expect(200);
 
         const { body } = await client.get('/withdrawals/stats').expect(200);
-        expect(body.data.estimatedLoss).toBeCloseTo(4 * 4.5);
+        expect(body.data.estimatedLoss).toBeCloseTo(4 * 6);
     });
 
     it('não exclui lote que já tem retirada', async () => {

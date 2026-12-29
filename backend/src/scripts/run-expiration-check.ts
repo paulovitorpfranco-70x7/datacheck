@@ -25,13 +25,13 @@ async function bootstrap() {
         // Executa verificação
         await expirationChecker.handleDailyCheck();
 
-        logger.log('✅ Verificação concluída com sucesso!');
+        logger.log('Verificação concluída com sucesso!');
 
         // Fecha aplicação
         await app.close();
         process.exit(0);
     } catch (error) {
-        logger.error('❌ Erro ao executar verificação:', error);
+        logger.error('Erro ao executar verificação:', error);
         process.exit(1);
     }
 }

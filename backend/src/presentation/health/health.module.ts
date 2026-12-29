@@ -1,7 +1,7 @@
 /**
  * Health Module
  * 
- * OBS-002: Módulo para healthcheck de uptime.
+ * Módulo para healthcheck de uptime.
  */
 
 import { Module } from '@nestjs/common';

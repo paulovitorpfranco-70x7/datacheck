@@ -13,8 +13,9 @@ import { ProductNotFoundAlert } from '../components/ProductNotFoundAlert';
 import { toast } from '../hooks/use-toast';
 import { Badge } from '@/shared/ui/badge';
 import { useMemo, useRef, useEffect } from 'react';
-import { differenceInDays, format } from 'date-fns';
-import { calculateStatus, statusLabels, statusColors } from '@/lib/data';
+import { differenceInCalendarDays, format } from 'date-fns';
+import { calculateStatus } from '@/domain/rules/batchStatus';
+import { statusColors, statusLabels } from '../shared/batchStatusStyle';
 
 const BatchRegister = () => {
   const navigate = useNavigate();
@@ -45,7 +46,7 @@ const BatchRegister = () => {
   // Preview Logic (kept simple in component for now as purely visual)
   const previewStatus = useMemo(() => {
     if (!expirationDate) return null;
-    const daysRemaining = differenceInDays(expirationDate, new Date());
+    const daysRemaining = differenceInCalendarDays(expirationDate, new Date());
     return {
       days: daysRemaining,
       status: calculateStatus(daysRemaining),

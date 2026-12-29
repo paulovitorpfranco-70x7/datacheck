@@ -84,7 +84,6 @@ describe('Isolamento entre empresas e lojas', () => {
             batchId,
             withdrawnQuantity: 5,
             withdrawnDate: '2026-01-15',
-            withdrawnBy: 'Pessoa de teste',
             reason: 'Vencido',
         });
 
@@ -128,6 +127,7 @@ describe('Isolamento entre empresas e lojas', () => {
         it.each([
             '/batches', '/batches/stats', '/batches/urgent', '/batches/stats-by-curve', '/batches/staff-ranking',
             '/batches/trend', '/withdrawals', '/withdrawals/stats', '/users', '/stores', '/notifications',
+            '/products', '/products/stats', '/products/2000000000015',
         ])('login sem empresa recebe 403 em GET %s', async (url) => {
             const token = t.sign({ sub: t.users.managerA1, role: UserRole.STORE_MANAGER, tenantId: null, storeId: t.stores.A1 });
             await t.withToken(token).get(url).expect(403);

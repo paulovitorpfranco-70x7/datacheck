@@ -58,7 +58,7 @@ export class AuthController {
                 message: 'Login realizado com sucesso',
                 data: {
                     token: result.token,
-                    refreshToken: result.refreshToken, // [NEW]
+                    refreshToken: result.refreshToken,
                     user: UserResponseDto.fromEntity(result.user),
                 },
             };
@@ -102,7 +102,7 @@ export class AuthController {
     @ApiResponse({ status: 401, description: 'Não autorizado' })
     @UseGuards(JwtAuthGuard)
     async me(@GetTenantContext() context: TenantContext) {
-        // TRAVA: buscar com filtro de tenant (system_admin pode buscar qualquer)
+        // Buscar com filtro de tenant (system_admin pode buscar qualquer)
         const user = await this.userRepository.findById(context.tenantId, context.userId);
         if (!user) {
             return { success: false, message: 'Usuário não encontrado' };

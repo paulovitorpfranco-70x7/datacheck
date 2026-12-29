@@ -5,15 +5,26 @@ import {
     CreateDateColumn,
     UpdateDateColumn,
     DeleteDateColumn,
-    Index
+    Index,
+    Unique,
 } from 'typeorm';
 
+/**
+ * Produto do catálogo de uma empresa.
+ *
+ * O catálogo não é compartilhado: custo médio e curva ABC são dados de cada
+ * empresa. O mesmo EAN pode existir em empresas diferentes.
+ */
 @Entity('products')
+@Unique('UQ_products_tenant_ean', ['tenantId', 'ean'])
 export class Product {
     @PrimaryGeneratedColumn('uuid')
     id!: string;
 
-    @Column({ type: 'varchar', unique: true, length: 13 })
+    @Column({ type: 'uuid', name: 'tenant_id' })
+    tenantId!: string;
+
+    @Column({ type: 'varchar', length: 13 })
     ean!: string;
 
     @Column({ type: 'varchar', length: 255 })

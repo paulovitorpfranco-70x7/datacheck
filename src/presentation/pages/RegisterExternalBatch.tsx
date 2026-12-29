@@ -13,8 +13,10 @@ import { ProductNotFoundAlert } from '../components/ProductNotFoundAlert';
 import { toast } from '../hooks/use-toast';
 import { Badge } from '@/shared/ui/badge';
 import { useMemo } from 'react';
-import { differenceInDays, format } from 'date-fns';
-import { calculateStatus, statusLabels, statusColors } from '@/lib/data';
+import { differenceInCalendarDays, format } from 'date-fns';
+import { calculateStatus } from '@/domain/rules/batchStatus';
+import { statusColors, statusLabels } from '../shared/batchStatusStyle';
+import { parseDateOnly } from '@/lib/dateOnly';
 
 const RegisterExternalBatch = () => {
     const navigate = useNavigate();
@@ -36,7 +38,7 @@ const RegisterExternalBatch = () => {
     // Preview Logic
     const previewStatus = useMemo(() => {
         if (!expirationDate) return null;
-        const daysRemaining = differenceInDays(expirationDate, new Date());
+        const daysRemaining = differenceInCalendarDays(expirationDate, new Date());
         return {
             days: daysRemaining,
             status: calculateStatus(daysRemaining),
@@ -132,7 +134,7 @@ const RegisterExternalBatch = () => {
                                                 id="arrival"
                                                 type="date"
                                                 value={arrivalDate ? format(arrivalDate, "yyyy-MM-dd") : ""}
-                                                onChange={(e) => setArrivalDate(new Date(e.target.value))}
+                                                onChange={(e) => e.target.value && setArrivalDate(parseDateOnly(e.target.value))}
                                                 className="h-11"
                                                 required
                                             />

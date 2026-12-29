@@ -152,7 +152,7 @@ const AppLayout = ({ children, title, showBack, backTo }: AppLayoutProps) => {
                 variant="ghost"
                 size="sm"
                 className="hidden md:flex items-center gap-2 text-muted-foreground hover:text-foreground"
-                onClick={() => navigate(backTo || -1 as any)}
+                onClick={() => (backTo ? navigate(backTo) : navigate(-1))}
               >
                 <ArrowLeft className="w-4 h-4" />
                 Voltar

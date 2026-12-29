@@ -1,24 +1,30 @@
-
 import { Button } from '@/shared/ui/button';
 import { FileDown, FileSpreadsheet } from 'lucide-react';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
+import { downloadSpreadsheet } from '@/infrastructure/spreadsheet/spreadsheet';
 import { format } from 'date-fns';
+import { formatDate } from '@/lib/dateOnly';
+
+interface ExportItem {
+    product: { ean: string; description: string };
+    quantity: number;
+    expirationDate: string;
+    status: string;
+    batchNumber?: string | null;
+}
 
 interface ExportButtonsProps {
-    data: any[];
+    data: ExportItem[];
     filename?: string;
 }
 
 const ExportButtons = ({ data, filename = 'relatorio-validade' }: ExportButtonsProps) => {
 
-    const formatDataForExport = (items: any[]) => {
+    const formatDataForExport = (items: ExportItem[]) => {
         return items.map(item => ({
-            Produto: item.product?.description || item.productName || 'N/A',
-            EAN: item.product?.ean || item.ean || 'N/A',
+            Produto: item.product.description,
+            EAN: item.product.ean,
             Quantidade: item.quantity,
-            Validade: item.expirationDate ? format(new Date(item.expirationDate), 'dd/MM/yyyy') : 'N/A',
+            Validade: formatDate(item.expirationDate),
             Status: translateStatus(item.status),
             Lote: item.batchNumber || '-'
         }));
@@ -34,7 +40,11 @@ const ExportButtons = ({ data, filename = 'relatorio-validade' }: ExportButtonsP
         return map[status] || status;
     };
 
-    const handleExportPDF = () => {
+    const handleExportPDF = async () => {
+        const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+            import('jspdf'),
+            import('jspdf-autotable'),
+        ]);
         const doc = new jsPDF();
         const formattedData = formatDataForExport(data);
 
@@ -63,13 +73,7 @@ const ExportButtons = ({ data, filename = 'relatorio-validade' }: ExportButtonsP
         doc.save(`${filename}.pdf`);
     };
 
-    const handleExportExcel = () => {
-        const formattedData = formatDataForExport(data);
-        const worksheet = XLSX.utils.json_to_sheet(formattedData);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Validades');
-        XLSX.writeFile(workbook, `${filename}.xlsx`);
-    };
+    const handleExportExcel = () => downloadSpreadsheet(formatDataForExport(data), filename);
 
     return (
         <div className="flex gap-2">

@@ -5,7 +5,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist"] },
+  { ignores: ["dist", "backend/dist"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],
@@ -22,5 +22,15 @@ export default tseslint.config(
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
     },
+  },
+  {
+    // Componentes do shadcn e contextos exportam também constantes e hooks
+    files: ["src/presentation/shared/ui/**", "src/presentation/contexts/**"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
+  {
+    // Corpo de resposta nos testes da API
+    files: ["backend/test/**"],
+    rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
 );

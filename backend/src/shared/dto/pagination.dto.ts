@@ -1,4 +1,4 @@
-import { IsOptional, IsInt, Min, Max, IsString } from 'class-validator';
+import { IsOptional, IsInt, Min, Max, IsString, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -18,14 +18,13 @@ export class PaginationDto {
     @IsOptional()
     limit?: number = 10;
 
-    // Campos opcionais para evitar erro 400 do ValidationPipe (whitelist)
     @IsOptional()
     @IsString()
     status?: string;
 
     @IsOptional()
-    @IsString()
-    curve?: string;
+    @IsIn(['A', 'B', 'C'])
+    curve?: 'A' | 'B' | 'C';
 
     @IsOptional()
     @IsString()

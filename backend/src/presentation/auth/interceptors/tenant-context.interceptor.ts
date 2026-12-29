@@ -17,7 +17,7 @@ import { TenantContext } from '../../../application/auth/value-objects/tenant-co
 
 @Injectable()
 export class TenantContextInterceptor implements NestInterceptor {
-    intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+    intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
         const request = context.switchToHttp().getRequest();
 
         // Se request.user existe (populado pelo JwtStrategy)

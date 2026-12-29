@@ -4,7 +4,8 @@ import { Button } from '@/shared/ui/button';
 import { Upload, FileSpreadsheet, CheckCircle2, AlertCircle, Loader2, Play } from 'lucide-react';
 import AppLayout from '../components/layout/AppLayout';
 import { useProductsImport } from '../contexts/ProductsImportContext';
-import * as XLSX from 'xlsx';
+import { readSpreadsheet } from '@/infrastructure/spreadsheet/spreadsheet';
+import type { SpreadsheetRow } from '@/application/ports/ProductsImportPort';
 
 // Definição local do resultado acumulado
 interface BatchImportResult {
@@ -23,7 +24,7 @@ const ProductImport = () => {
     const [isImporting, setIsImporting] = useState(false);
 
     // Estado dos dados lidos do Excel
-    const [previewData, setPreviewData] = useState<any[]>([]);
+    const [previewData, setPreviewData] = useState<SpreadsheetRow[]>([]);
     const [totalRows, setTotalRows] = useState(0);
 
     // Estado do progresso
@@ -41,7 +42,7 @@ const ProductImport = () => {
         setIsReading(true);
 
         try {
-            const data = await readExcelFile(selectedFile);
+            const data = await readSpreadsheet(selectedFile);
             setPreviewData(data);
             setTotalRows(data.length);
         } catch (error) {
@@ -57,26 +58,6 @@ const ProductImport = () => {
         } finally {
             setIsReading(false);
         }
-    };
-
-    const readExcelFile = (file: File): Promise<any[]> => {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    const data = new Uint8Array(e.target?.result as ArrayBuffer);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    const sheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[sheetName];
-                    const json = XLSX.utils.sheet_to_json(worksheet);
-                    resolve(json);
-                } catch (error) {
-                    reject(error);
-                }
-            };
-            reader.onerror = (error) => reject(error);
-            reader.readAsArrayBuffer(file);
-        });
     };
 
     const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -191,7 +172,7 @@ const ProductImport = () => {
                             <input
                                 ref={fileInputRef}
                                 type="file"
-                                accept=".xlsx,.xls,.ods"
+                                accept=".xlsx"
                                 onChange={handleFileSelect}
                                 className="hidden"
                                 disabled={isImporting}
@@ -219,7 +200,7 @@ const ProductImport = () => {
                                                 Arraste a planilha aqui ou clique para selecionar
                                             </p>
                                             <p className="text-sm text-muted-foreground mt-1">
-                                                Formatos aceitos: .xlsx, .xls, .ods
+                                                Formatos aceitos: .xlsx
                                             </p>
                                         </div>
                                     )}

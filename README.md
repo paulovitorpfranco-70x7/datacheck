@@ -14,10 +14,21 @@ Trabalho com varejo farmacêutico desde 2007. Medicamento vencido na prateleira 
 - Classifica cada lote em vencido, até 30 dias, até 90 dias ou seguro.
 - Aponta lotes com mais unidades do que dias até vencer.
 - Registra retirada, devolução à venda e descarte, com estimativa de perda.
-- Importa produtos por planilha e controla lotes vindos de outras filiais.
+- Importa produtos por planilha (.xlsx) e controla lotes vindos de outras filiais.
 - Mostra a cada pessoa só o que o papel dela permite: vendedor, gerente ou supervisor.
 
-<!-- ## Telas: imagens com os dados de demonstração -->
+## Ver funcionando
+
+Precisa só de Node 24, sem banco nem servidor:
+
+```bash
+npm ci
+npm run demo
+```
+
+Abra `http://localhost:8080` e entre como gerente, supervisora ou vendedora. Os dados são fictícios e voltam ao início quando a página é recarregada.
+
+<!-- Telas da demonstração -->
 
 ## Arquitetura
 
@@ -29,11 +40,11 @@ flowchart LR
   D -->|TypeORM| E[(PostgreSQL)]
 ```
 
-**Interface:** React 18, TypeScript, Vite, Tailwind, shadcn/ui, React Query.
+**Interface:** React 18, TypeScript, Vite, Tailwind, shadcn/ui.
 **API:** NestJS 10, TypeORM, PostgreSQL, JWT com renovação de token, limite de tentativas de login, Swagger.
 **Organização:** o módulo de usuários separa domínio, casos de uso e infraestrutura. Lotes e retiradas ainda não.
 
-## Três trechos para começar
+## Quatro trechos para começar
 
 ### Quando um lote está em risco
 
@@ -56,13 +67,17 @@ A regra supõe a venda de cerca de uma unidade por dia. O próximo passo é usar
 
 ### Duas pessoas retirando o mesmo lote
 
-A retirada e a baixa de estoque são gravadas na mesma transação, com o lote travado. Quem chega depois espera e confere a quantidade já atualizada. O código está em [`withdrawals.service.ts`](backend/src/modules/withdrawals/services/withdrawals.service.ts), e os testes de concorrência e de falha no meio da gravação, em [`withdrawals.e2e-spec.ts`](backend/test/e2e/withdrawals.e2e-spec.ts).
+A retirada e a baixa de estoque são gravadas na mesma transação, com o lote travado. Quem chega depois espera e confere a quantidade já atualizada. O nome de quem retirou vem do login. O código está em [`withdrawals.service.ts`](backend/src/modules/withdrawals/services/withdrawals.service.ts), e os testes de concorrência e de falha no meio da gravação, em [`withdrawals.e2e-spec.ts`](backend/test/e2e/withdrawals.e2e-spec.ts).
 
 ### Quem pode mexer em quem
 
 O gerente cuida só dos colaboradores da própria loja; o supervisor, da empresa inteira. A regra fica na entidade [`User`](backend/src/core/auth/entities/user.entity.ts), sem depender de framework, e a API confere o cadastro atual no banco, não só o token.
 
-## Como rodar
+### A validade que mudava de dia
+
+Uma data sem hora, lida como `new Date("2030-12-31")`, vira 21h do dia 30 no Brasil. A tela mostrava a validade um dia antes, e editar o lote gravava o erro. Hoje a data viaja como texto do começo ao fim, e "hoje" é o dia no fuso da loja, não no do servidor. A correção está em [`dateOnly.ts`](src/lib/dateOnly.ts) e [`date-only.ts`](backend/src/shared/date/date-only.ts), com testes no fuso de São Paulo.
+
+## Como rodar com a API
 
 Precisa de Node 24 e Docker.
 
@@ -97,6 +112,8 @@ A senha dos três é `Demo@1234`. Ela só existe nos dados de demonstração.
 ## Testes
 
 ```bash
+npm test           # interface, incluindo a abertura das telas no modo demonstração
+
 cd backend
 npm run test:unit
 npm run test:e2e   # usa o banco datacheck_test
@@ -106,9 +123,9 @@ Os testes de integração sobem a API com um PostgreSQL de verdade. Eles cobrem 
 
 ## Limites conhecidos
 
-- A separação entre empresas é feita nas consultas da API, não por regras do banco (RLS).
-- O catálogo de produtos é compartilhado entre as empresas, e qualquer pessoa com login pode alterá-lo.
-- O nome de quem retirou é digitado na tela, não vem do login.
+- A separação entre empresas é feita nas consultas da API e coberta por testes, não por regras do banco (RLS).
+- As tabelas carregam todos os lotes com estoque de uma vez. Para lojas com muitos milhares de lotes, a busca deve passar para a API.
+- A API ainda usa o NestJS 10; parte dos avisos do `npm audit` só some na versão 11.
 - Um usuário desativado não renova a sessão, mas o acesso atual vale até o token expirar.
 - O aviso diário de vencimento depende de um servidor sempre ligado. Na Vercel, precisa de um agendador externo.
 

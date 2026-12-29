@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, MoreThan, LessThan } from 'typeorm';
+import { LessThan, MoreThan, Repository } from 'typeorm';
+import { addDays, today } from '../../../shared/date/date-only';
 import { Batch } from '../../products/entities/batch.entity';
 import { Notification } from '../entities/notification.entity';
 import { UserOrmEntity } from '../../../infrastructure/auth/persistence/user.orm-entity';
@@ -19,27 +20,24 @@ export class ExpirationCheckerJob {
         private userRepository: Repository<UserOrmEntity>,
     ) { }
 
-    @Cron(CronExpression.EVERY_DAY_AT_8AM)
+    @Cron(CronExpression.EVERY_DAY_AT_8AM, { timeZone: process.env.APP_TIMEZONE || 'America/Sao_Paulo' })
     async handleDailyCheck() {
-        this.logger.log('🕵️ Iniciando verificação diária de vencimentos...');
+        this.logger.log('Iniciando verificação diária de vencimentos...');
         try {
-            const today = new Date();
-            // Check Expired
-            await this.checkExpired(today);
-            // Check Warning (30d)
-            await this.checkExpiringSoon(today, 30);
-            // Check Warning (7d)
-            await this.checkExpiringSoon(today, 7);
+            const now = today();
+            await this.checkExpired(now);
+            await this.checkExpiringSoon(now, 30);
+            await this.checkExpiringSoon(now, 7);
 
-            this.logger.log('✅ Verificação diária concluída.');
+            this.logger.log('Verificação diária concluída.');
         } catch (error) {
-            this.logger.error('❌ Erro na verificação:', error);
+            this.logger.error('Erro na verificação:', error);
         }
     }
 
-    private async checkExpired(today: Date) {
+    private async checkExpired(now: string) {
         const expiredBatches = await this.batchRepository.find({
-            where: { expirationDate: LessThan(today), quantity: MoreThan(0) },
+            where: { expirationDate: LessThan(now), quantity: MoreThan(0) },
             relations: ['product'],
         });
         if (expiredBatches.length === 0) return;
@@ -53,18 +51,14 @@ export class ExpirationCheckerJob {
 
             if (!tenantId || !sampleBatch) continue;
 
-            await this.createNotification(tenantId, storeId, 'expired', `🚨 ${batches.length} lotes VENCIDOS na loja!`, `Produtos vencidos: ${sampleBatch.product.description}...`);
+            await this.createNotification(tenantId, storeId, 'expired', `${batches.length} lotes VENCIDOS na loja!`, `Produtos vencidos: ${sampleBatch.product.description}...`);
         }
     }
 
-    private async checkExpiringSoon(today: Date, days: number) {
-        const targetDate = new Date(today);
-        targetDate.setDate(today.getDate() + days);
-        const startOfDay = new Date(targetDate); startOfDay.setHours(0, 0, 0, 0);
-        const endOfDay = new Date(targetDate); endOfDay.setHours(23, 59, 59, 999);
+    private async checkExpiringSoon(now: string, days: number) {
 
         const batches = await this.batchRepository.find({
-            where: { expirationDate: Between(startOfDay, endOfDay), quantity: MoreThan(0) },
+            where: { expirationDate: addDays(now, days), quantity: MoreThan(0) },
             relations: ['product'],
         });
         if (batches.length === 0) return;
@@ -78,7 +72,7 @@ export class ExpirationCheckerJob {
 
             if (!tenantId || !sampleBatch) continue;
 
-            await this.createNotification(tenantId, storeId, 'warning', `⚠️ ${group.length} lotes vencem em ${days} dias`, `Analise promoções. Ex: ${sampleBatch.product.description}.`);
+            await this.createNotification(tenantId, storeId, 'warning', `${group.length} lotes vencem em ${days} dias`, `Analise promoções. Ex: ${sampleBatch.product.description}.`);
         }
     }
 

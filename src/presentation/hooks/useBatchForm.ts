@@ -3,14 +3,9 @@ import { useState } from 'react';
 import { useProductLookup } from './useProductLookup';
 import { RiskCalculator, RiskAnalysisResult } from '@/domain/rules/RiskCalculator';
 import { toast } from '../hooks/use-toast';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-const httpClient = new AuthenticatedHttpClient(
-    new FetchHttpClient(API_BASE_URL),
-    () => localStorage.getItem('datacheck_token')
-);
+import { api } from '@/infrastructure/http/api';
+import { toDateOnly } from '@/lib/dateOnly';
+import { errorMessage } from '@/infrastructure/http/HttpError';
 
 export function useBatchForm(options: { isExternal?: boolean } = {}) {
     const [ean, setEan] = useState('');
@@ -40,15 +35,15 @@ export function useBatchForm(options: { isExternal?: boolean } = {}) {
 
         setIsSubmitting(true);
         try {
-            await httpClient.request<{ message?: string }>({
+            await api.request<{ message?: string }>({
                 method: 'POST',
                 url: '/batches',
                 body: {
                     ean: foundProduct.ean,
                     quantity: parseInt(quantity),
-                    expirationDate: expirationDate.toISOString(),
+                    expirationDate: toDateOnly(expirationDate),
                     isExternal,
-                    arrivalDate: isExternal ? arrivalDate.toISOString() : undefined,
+                    arrivalDate: isExternal ? toDateOnly(arrivalDate) : undefined,
                     originStoreName: isExternal ? originStoreName : undefined
                 },
             });
@@ -59,18 +54,12 @@ export function useBatchForm(options: { isExternal?: boolean } = {}) {
             });
 
             resetForm();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Registration failed:', error);
-
-            // Tentar extrair mensagem amigável do backend
-            const backendMessage = error.body?.message || error.body?.error || error.message;
-            const displayMessage = Array.isArray(backendMessage)
-                ? backendMessage[0] // NestJS DTO validation returns array
-                : backendMessage;
 
             toast({
                 title: "Erro ao registrar",
-                description: displayMessage || "Ocorreu um erro. Tente novamente.",
+                description: errorMessage(error, "Ocorreu um erro. Tente novamente."),
                 variant: "destructive",
             });
         } finally {

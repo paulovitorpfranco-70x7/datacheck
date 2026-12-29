@@ -1,6 +1,6 @@
 import { inDays, TestApp } from '../helpers/test-app';
 
-describe('Lotes e produtos', () => {
+describe('Lotes', () => {
     let t: TestApp;
 
     beforeAll(async () => {
@@ -19,6 +19,15 @@ describe('Lotes e produtos', () => {
 
         expect(body.data).toMatchObject({ quantity: 12, batchNumber: 'L-1' });
         expect(body.data.product.ean).toBe(t.ean);
+    });
+
+    it('guarda a validade no dia informado, em qualquer fuso do servidor', async () => {
+        const client = t.as('employeeA2');
+        for (const expirationDate of ['2030-12-31', '2030-12-31T03:00:00.000Z']) {
+            const { body } = await client.post('/batches', { ean: t.ean, quantity: 1, expirationDate }).expect(201);
+            const saved = await client.get(`/batches/${body.data.id}`).expect(200);
+            expect(saved.body.data.expirationDate).toBe('2030-12-31');
+        }
     });
 
     it('recusa EAN desconhecido e dados inválidos', async () => {
@@ -64,14 +73,5 @@ describe('Lotes e produtos', () => {
 
         const trend = await client.get('/batches/trend').expect(200);
         expect(trend.body.data).toHaveLength(1);
-    });
-
-    it('cadastra produto e recusa EAN repetido', async () => {
-        const product = { ean: '2000000000022', description: 'Paracetamol 750mg 20 comprimidos' };
-        await t.as('managerA1').post('/products', product).expect(201);
-        await t.as('managerA1').post('/products', product).expect(400);
-
-        const { body } = await t.as('employeeA1').get(`/products/${product.ean}`).expect(200);
-        expect(body.found).toBe(true);
     });
 });

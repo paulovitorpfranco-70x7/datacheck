@@ -10,12 +10,12 @@ import {
   RefreshCw,
   Filter
 } from 'lucide-react';
-import { statusLabels, statusColors } from '@/lib/data';
+import { statusLabels, statusColors } from '../shared/batchStatusStyle';
 import AppLayout from '../components/layout/AppLayout';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
+import { api } from '@/infrastructure/http/api';
+import { formatDate } from '@/lib/dateOnly';
 
 type StatusType = 'safe' | 'warning' | 'danger' | 'expired';
 
@@ -47,20 +47,13 @@ const EmployeeDashboard = () => {
   const [curveStats, setCurveStats] = useState({ total: 0, byCurve: { A: 0, B: 0, C: 0 } });
   const [isLoading, setIsLoading] = useState(true);
 
-  // HTTP Client com autenticação JWT
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-  const httpClient = new AuthenticatedHttpClient(
-    new FetchHttpClient(API_BASE_URL),
-    () => localStorage.getItem('datacheck_token')
-  );
-
   const fetchData = async () => {
     setIsLoading(true);
     try {
       const [urgentRes, statsRes, curveRes] = await Promise.all([
-        httpClient.request<{ batches: BatchWithProduct[] }>({ method: 'GET', url: '/batches/urgent' }),
-        httpClient.request<BatchStats>({ method: 'GET', url: '/batches/stats' }),
-        httpClient.request<{ total: number; byCurve: { A: number; B: number; C: number } }>({ method: 'GET', url: '/batches/stats-by-curve' }),
+        api.request<{ batches: BatchWithProduct[] }>({ method: 'GET', url: '/batches/urgent' }),
+        api.request<BatchStats>({ method: 'GET', url: '/batches/stats' }),
+        api.request<{ total: number; byCurve: { A: number; B: number; C: number } }>({ method: 'GET', url: '/batches/stats-by-curve' }),
       ]);
 
       const urgentData = urgentRes.data;
@@ -126,8 +119,6 @@ const EmployeeDashboard = () => {
     },
   };
 
-  console.log('[DIAG] stats at render', stats);
-  console.log('[DIAG] curveStats at render', curveStats);
 
   return (
     <AppLayout title="Meu Dashboard">
@@ -262,7 +253,7 @@ const EmployeeDashboard = () => {
                       <div>
                         <p className="font-medium text-foreground">{batch.product.description}</p>
                         <p className="text-sm text-muted-foreground">
-                          Vence em {format(new Date(batch.expirationDate), "dd 'de' MMMM", { locale: ptBR })}
+                          Vence em {formatDate(batch.expirationDate, "dd 'de' MMMM", { locale: ptBR })}
                         </p>
                       </div>
                     </div>

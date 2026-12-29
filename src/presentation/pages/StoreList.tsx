@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Button } from '@/shared/ui/button';
 import { Plus, Store as StoreIcon, Building2, Settings } from 'lucide-react';
 import { CreateStoreModal } from '../components/CreateStoreModal';
 import { EditStoreModal } from '../components/EditStoreModal';
 import { Store, StoreService } from '../../application/services/StoreService';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
+import { api } from '@/infrastructure/http/api';
 import { toast } from '../hooks/use-toast';
 import { cn } from '@/lib/utils';
 import AppLayout from '../components/layout/AppLayout';
+
+const storeService = new StoreService(api);
 
 export const StoreList = () => {
     const [stores, setStores] = useState<Store[]>([]);
@@ -18,14 +19,7 @@ export const StoreList = () => {
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [selectedStore, setSelectedStore] = useState<Store | null>(null);
 
-    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-    const httpClient = new AuthenticatedHttpClient(
-        new FetchHttpClient(API_BASE_URL),
-        () => localStorage.getItem('datacheck_token')
-    );
-    const storeService = new StoreService(httpClient);
-
-    const fetchStores = async () => {
+    const fetchStores = useCallback(async () => {
         setIsLoading(true);
         try {
             const data = await storeService.list();
@@ -40,11 +34,11 @@ export const StoreList = () => {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         fetchStores();
-    }, []);
+    }, [fetchStores]);
 
     const handleEditClick = (store: Store) => {
         setSelectedStore(store);

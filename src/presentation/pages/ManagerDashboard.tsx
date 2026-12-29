@@ -39,8 +39,7 @@ import {
 import AppLayout from '../components/layout/AppLayout';
 import { useCountUp, useCountUpCurrency } from '../hooks/useCountUp';
 import InfoTooltip from '../components/InfoTooltip';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
+import { api } from '@/infrastructure/http/api';
 
 const ManagerDashboard = () => {
   const [curveFilter, setCurveFilter] = useState<'all' | 'A' | 'B' | 'C'>('all');
@@ -50,13 +49,6 @@ const ManagerDashboard = () => {
   const [staffRanking, setStaffRanking] = useState<{ rank: number; userId: string; name: string; batchesCreated: number }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // HTTP Client com autenticação JWT
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-  const httpClient = new AuthenticatedHttpClient(
-    new FetchHttpClient(API_BASE_URL),
-    () => localStorage.getItem('datacheck_token')
-  );
-
   // Buscar estatísticas do backend
   useEffect(() => {
     const fetchStats = async () => {
@@ -64,10 +56,10 @@ const ManagerDashboard = () => {
       try {
         // Buscar todas as estatísticas em paralelo
         const [curveRes, batchesRes, rankingRes, trendRes] = await Promise.all([
-          httpClient.request<{ total: number; byCurve: { A: number; B: number; C: number } }>({ method: 'GET', url: '/batches/stats-by-curve' }),
-          httpClient.request<{ total: number; byStatus: { safe: number; warning: number; danger: number; expired: number } }>({ method: 'GET', url: '/batches/stats' }),
-          httpClient.request<{ success: boolean; data: { rank: number; userId: string; name: string; batchesCreated: number }[] }>({ method: 'GET', url: '/batches/staff-ranking' }),
-          httpClient.request<{ success: boolean; data: { month: string; vencimentos: number }[] }>({ method: 'GET', url: '/batches/trend' }),
+          api.request<{ total: number; byCurve: { A: number; B: number; C: number } }>({ method: 'GET', url: '/batches/stats-by-curve' }),
+          api.request<{ total: number; byStatus: { safe: number; warning: number; danger: number; expired: number } }>({ method: 'GET', url: '/batches/stats' }),
+          api.request<{ success: boolean; data: { rank: number; userId: string; name: string; batchesCreated: number }[] }>({ method: 'GET', url: '/batches/staff-ranking' }),
+          api.request<{ success: boolean; data: { month: string; vencimentos: number }[] }>({ method: 'GET', url: '/batches/trend' }),
         ]);
 
         const curveData = curveRes.data;

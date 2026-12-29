@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BatchService } from '../services/batch.service';
+import { Batch } from '../entities/batch.entity';
 import { JwtAuthGuard } from '../../../infrastructure/auth/guards/jwt-auth.guard';
 import { GetTenantContext } from '../../../shared/decorators/tenant-context.decorator';
 import { TenantContext } from '../../../application/auth/value-objects/tenant-context.vo';
@@ -48,10 +49,10 @@ export class BatchController {
         const batch = await this.batchService.createByEan(tenantId, storeId, userId, {
             ean: dto.ean,
             quantity: dto.quantity,
-            expirationDate: new Date(dto.expirationDate),
+            expirationDate: dto.expirationDate,
             batchNumber: dto.batchNumber,
             isExternal: dto.isExternal,
-            arrivalDate: dto.arrivalDate ? new Date(dto.arrivalDate) : undefined,
+            arrivalDate: dto.arrivalDate,
             originStoreName: dto.originStoreName,
         });
 
@@ -74,8 +75,8 @@ export class BatchController {
             role,
             userId,
             {
-                status: query.status as any,
-                curve: query.curve as any,
+                status: query.status as ReturnType<Batch['getStatus']> | undefined,
+                curve: query.curve,
                 isExternal: query.isExternal === 'true' ? true : (query.isExternal === 'false' ? false : undefined),
             },
             query,
@@ -158,7 +159,7 @@ export class BatchController {
     ) {
         const batch = await this.batchService.update(requireTenant(context), id, {
             quantity: dto.quantity,
-            expirationDate: dto.expirationDate ? new Date(dto.expirationDate) : undefined,
+            expirationDate: dto.expirationDate,
             batchNumber: dto.batchNumber,
         });
 

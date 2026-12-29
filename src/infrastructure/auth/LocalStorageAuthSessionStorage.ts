@@ -7,7 +7,7 @@
 
 import type { AuthSessionPort, AuthSession } from '../../application/auth/ports/AuthSessionPort';
 
-const TOKEN_KEY = 'datacheck_token';
+export const TOKEN_KEY = 'datacheck_token';
 const USER_KEY = 'datacheck_user';
 
 /**

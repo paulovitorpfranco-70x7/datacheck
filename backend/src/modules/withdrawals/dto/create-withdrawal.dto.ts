@@ -1,4 +1,5 @@
-import { IsUUID, IsInt, IsDateString, IsString, Min } from 'class-validator';
+import { IsUUID, IsInt, IsString, Min } from 'class-validator';
+import { IsDateOnly } from '../../../shared/dto/date-only';
 
 export class CreateWithdrawalDto {
     @IsUUID()
@@ -8,11 +9,8 @@ export class CreateWithdrawalDto {
     @Min(1)
     withdrawnQuantity!: number;
 
-    @IsDateString()
-    withdrawnDate!: string; // ISO date string
-
-    @IsString()
-    withdrawnBy!: string;
+    @IsDateOnly()
+    withdrawnDate!: string;
 
     @IsString()
     reason!: string;

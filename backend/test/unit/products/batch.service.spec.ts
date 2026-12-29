@@ -31,7 +31,7 @@ describe('BatchService', () => {
         id: 'batch-1',
         productId: 'product-1',
         quantity: 100,
-        expirationDate: new Date('2026-12-31'),
+        expirationDate: '2026-12-31',
         batchNumber: 'BATCH001',
         tenantId: mockTenantId,
         storeId: mockStoreId,
@@ -75,50 +75,12 @@ describe('BatchService', () => {
         jest.clearAllMocks();
     });
 
-    describe('create', () => {
-        it('should create a batch successfully', async () => {
-            const createData = {
-                productId: 'product-1',
-                quantity: 50,
-                expirationDate: new Date('2026-12-31'),
-                batchNumber: 'BATCH001',
-            };
-
-            productRepository.findOne.mockResolvedValue(mockProduct);
-            batchRepository.create.mockReturnValue(mockBatch);
-            batchRepository.save.mockResolvedValue(mockBatch);
-
-            const result = await service.create(mockTenantId, mockStoreId, mockUserId, createData);
-
-            expect(productRepository.findOne).toHaveBeenCalledWith({
-                where: { id: createData.productId },
-            });
-            expect(batchRepository.create).toHaveBeenCalled();
-            expect(batchRepository.save).toHaveBeenCalled();
-            expect(result).toEqual(mockBatch);
-        });
-
-        it('should throw NotFoundException when product does not exist', async () => {
-            const createData = {
-                productId: 'invalid-product',
-                quantity: 50,
-                expirationDate: new Date('2026-12-31'),
-            };
-
-            productRepository.findOne.mockResolvedValue(null);
-
-            await expect(
-                service.create(mockTenantId, mockStoreId, mockUserId, createData)
-            ).rejects.toThrow(NotFoundException);
-        });
-    });
-
     describe('createByEan', () => {
         it('should create a batch by EAN successfully', async () => {
             const createData = {
                 ean: '7891234567890',
                 quantity: 50,
-                expirationDate: new Date('2026-12-31'),
+                expirationDate: '2026-12-31',
                 batchNumber: 'BATCH001',
             };
 
@@ -129,7 +91,7 @@ describe('BatchService', () => {
             const result = await service.createByEan(mockTenantId, mockStoreId, mockUserId, createData);
 
             expect(productRepository.findOne).toHaveBeenCalledWith({
-                where: { ean: createData.ean },
+                where: { tenantId: mockTenantId, ean: createData.ean },
             });
             expect(result).toHaveProperty('product');
             expect(result.product).toEqual(mockProduct);
@@ -139,7 +101,7 @@ describe('BatchService', () => {
             const createData = {
                 ean: 'invalid-ean',
                 quantity: 50,
-                expirationDate: new Date('2026-12-31'),
+                expirationDate: '2026-12-31',
             };
 
             productRepository.findOne.mockResolvedValue(null);
@@ -154,7 +116,7 @@ describe('BatchService', () => {
         it('should update a batch successfully', async () => {
             const updateData = {
                 quantity: 75,
-                expirationDate: new Date('2027-01-31'),
+                expirationDate: '2027-01-31',
             };
 
             const updatedBatch = { ...mockBatch, ...updateData };

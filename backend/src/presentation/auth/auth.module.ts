@@ -38,12 +38,12 @@ import { CreateStoreUseCase } from '../../application/auth/use-cases/create-stor
 import { ListStoresUseCase } from '../../application/auth/use-cases/list-stores.use-case';
 import { UpdateStoreUseCase } from '../../application/auth/use-cases/update-store.use-case';
 
-// Application - Ports (Symbols)
-import { USER_REPOSITORY } from '../../application/auth/ports/user.repository';
-import { REFRESH_TOKEN_REPOSITORY } from '../../application/auth/ports/refresh-token.repository';
-import { PASSWORD_HASHER } from '../../application/auth/ports/password-hasher';
-import { TOKEN_SERVICE } from '../../application/auth/ports/token-service';
-import { STORE_REPOSITORY } from '../../application/auth/ports/store.repository';
+// Application - Ports (Symbols e contratos)
+import { IUserRepository, USER_REPOSITORY } from '../../application/auth/ports/user.repository';
+import { IRefreshTokenRepository, REFRESH_TOKEN_REPOSITORY } from '../../application/auth/ports/refresh-token.repository';
+import { IPasswordHasher, PASSWORD_HASHER } from '../../application/auth/ports/password-hasher';
+import { ITokenService, TOKEN_SERVICE } from '../../application/auth/ports/token-service';
+import { IStoreRepository, STORE_REPOSITORY } from '../../application/auth/ports/store.repository';
 
 // Presentation - Controllers
 import { AuthController } from './controllers/auth.controller';
@@ -60,7 +60,7 @@ import { TenantContextInterceptor } from './interceptors/tenant-context.intercep
         JwtModule.registerAsync({
             useFactory: () => {
                 const secret = process.env.JWT_SECRET;
-                // SEC-002: JWT_SECRET é SEMPRE obrigatório
+                // JWT_SECRET é SEMPRE obrigatório
                 // Em testes, definido via test/setup.ts
                 if (!secret) {
                     throw new Error(
@@ -103,42 +103,42 @@ import { TenantContextInterceptor } from './interceptors/tenant-context.intercep
         // Use Cases (Factory with dependency injection)
         {
             provide: LoginUseCase,
-            useFactory: (userRepo: any, passwordHasher: any, tokenService: any, refreshTokenRepo: any) => {
+            useFactory: (userRepo: IUserRepository, passwordHasher: IPasswordHasher, tokenService: ITokenService, refreshTokenRepo: IRefreshTokenRepository) => {
                 return new LoginUseCase(userRepo, passwordHasher, tokenService, refreshTokenRepo);
             },
             inject: [USER_REPOSITORY, PASSWORD_HASHER, TOKEN_SERVICE, REFRESH_TOKEN_REPOSITORY],
         },
         {
             provide: RefreshTokenUseCase,
-            useFactory: (refreshTokenRepo: any, userRepo: any, tokenService: any) => {
+            useFactory: (refreshTokenRepo: IRefreshTokenRepository, userRepo: IUserRepository, tokenService: ITokenService) => {
                 return new RefreshTokenUseCase(refreshTokenRepo, userRepo, tokenService);
             },
             inject: [REFRESH_TOKEN_REPOSITORY, USER_REPOSITORY, TOKEN_SERVICE],
         },
         {
             provide: CreateUserUseCase,
-            useFactory: (userRepo: any, passwordHasher: any) => {
+            useFactory: (userRepo: IUserRepository, passwordHasher: IPasswordHasher) => {
                 return new CreateUserUseCase(userRepo, passwordHasher);
             },
             inject: [USER_REPOSITORY, PASSWORD_HASHER],
         },
         {
             provide: ListUsersUseCase,
-            useFactory: (userRepo: any) => {
+            useFactory: (userRepo: IUserRepository) => {
                 return new ListUsersUseCase(userRepo);
             },
             inject: [USER_REPOSITORY],
         },
         {
             provide: UpdateUserUseCase,
-            useFactory: (userRepo: any, passwordHasher: any) => {
+            useFactory: (userRepo: IUserRepository, passwordHasher: IPasswordHasher) => {
                 return new UpdateUserUseCase(userRepo, passwordHasher);
             },
             inject: [USER_REPOSITORY, PASSWORD_HASHER],
         },
         {
             provide: DeleteUserUseCase,
-            useFactory: (userRepo: any) => {
+            useFactory: (userRepo: IUserRepository) => {
                 return new DeleteUserUseCase(userRepo);
             },
             inject: [USER_REPOSITORY],
@@ -149,21 +149,21 @@ import { TenantContextInterceptor } from './interceptors/tenant-context.intercep
         },
         {
             provide: CreateStoreUseCase,
-            useFactory: (storeRepo: any) => {
+            useFactory: (storeRepo: IStoreRepository) => {
                 return new CreateStoreUseCase(storeRepo);
             },
             inject: [STORE_REPOSITORY],
         },
         {
             provide: ListStoresUseCase,
-            useFactory: (storeRepo: any) => {
+            useFactory: (storeRepo: IStoreRepository) => {
                 return new ListStoresUseCase(storeRepo);
             },
             inject: [STORE_REPOSITORY],
         },
         {
             provide: UpdateStoreUseCase,
-            useFactory: (storeRepo: any) => {
+            useFactory: (storeRepo: IStoreRepository) => {
                 return new UpdateStoreUseCase(storeRepo);
             },
             inject: [STORE_REPOSITORY],

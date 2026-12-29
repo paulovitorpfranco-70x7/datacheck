@@ -6,6 +6,7 @@
  */
 
 import 'reflect-metadata';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../backend/src/app.module';
@@ -30,7 +31,7 @@ async function getApp(): Promise<INestApplication> {
     return app;
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
     const app = await getApp();
     return app.getHttpAdapter().getInstance()(req, res);
 }

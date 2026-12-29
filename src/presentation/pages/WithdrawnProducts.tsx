@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -35,8 +35,6 @@ import {
     MoreVertical,
     FileDown,
 } from 'lucide-react';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -48,8 +46,9 @@ import AppLayout from '../components/layout/AppLayout';
 import ReturnModal from '../components/ReturnModal';
 import { format } from 'date-fns';
 import { toast } from '../hooks/use-toast';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
+import { api } from '@/infrastructure/http/api';
+import { fetchAllPages } from '@/infrastructure/http/fetchAllPages';
+import { formatDate, parseDateOnly, toDateOnly } from '@/lib/dateOnly';
 
 interface Withdrawal {
     id: string;
@@ -68,7 +67,7 @@ interface Withdrawal {
         expirationDate: string;
         product: {
             ean: string;
-            name: string;
+            description: string;
         };
     };
 }
@@ -116,14 +115,7 @@ export default function WithdrawnProducts() {
     const [isDiscardModalOpen, setIsDiscardModalOpen] = useState(false);
     const [isDiscarding, setIsDiscarding] = useState(false);
 
-    // HTTP Client com autenticação JWT
-    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-    const httpClient = new AuthenticatedHttpClient(
-        new FetchHttpClient(API_BASE_URL),
-        () => localStorage.getItem('datacheck_token')
-    );
-
-    const fetchWithdrawals = async () => {
+    const fetchWithdrawals = useCallback(async () => {
         setIsLoading(true);
         try {
             // Calcular datas baseado no período
@@ -145,26 +137,13 @@ export default function WithdrawnProducts() {
                     break;
             }
 
-            // Garantir que registros do dia atual sejam incluídos
-            endDate.setHours(23, 59, 59, 999);
+            const period = { startDate: toDateOnly(startDate), endDate: toDateOnly(endDate) };
+            const [items, statsResponse] = await Promise.all([
+                fetchAllPages<Withdrawal>(api, '/withdrawals', statusFilter === 'all' ? period : { ...period, status: statusFilter }),
+                api.request<{ data: Stats }>({ method: 'GET', url: `/withdrawals/stats?${new URLSearchParams(period)}` }),
+            ]);
 
-            const params = new URLSearchParams();
-            if (statusFilter !== 'all') params.append('status', statusFilter);
-            params.append('startDate', startDate.toISOString().split('T')[0]);
-            params.append('endDate', endDate.toISOString().split('T')[0]);
-
-            const response = await httpClient.request<{ data: Withdrawal[] }>({
-                method: 'GET',
-                url: `/withdrawals?${params.toString()}`
-            });
-
-            setWithdrawals(response.data.data || []);
-
-            // Buscar estatísticas
-            const statsResponse = await httpClient.request<{ data: Stats }>({
-                method: 'GET',
-                url: `/withdrawals/stats?startDate=${startDate.toISOString().split('T')[0]}&endDate=${endDate.toISOString().split('T')[0]}`
-            });
+            setWithdrawals(items);
             setStats(statsResponse.data.data);
         } catch (error) {
             console.error('Erro ao buscar retiradas:', error);
@@ -172,7 +151,7 @@ export default function WithdrawnProducts() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [statusFilter, periodFilter]);
 
     const handleReturn = (withdrawal: Withdrawal) => {
         setSelectedWithdrawal(withdrawal);
@@ -186,13 +165,12 @@ export default function WithdrawnProducts() {
         returnReason?: string;
     }) => {
         try {
-            await httpClient.request({
+            await api.request({
                 method: 'PATCH',
                 url: `/withdrawals/${data.withdrawalId}/return`,
                 body: {
                     returnedDate: data.returnedDate,
                     returnedQuantity: data.returnedQuantity,
-                    returnedBy: 'Usuário Atual',
                     returnReason: data.returnReason,
                 },
             });
@@ -220,7 +198,7 @@ export default function WithdrawnProducts() {
 
         setIsDiscarding(true);
         try {
-            await httpClient.request({
+            await api.request({
                 method: 'PATCH',
                 url: `/withdrawals/${selectedWithdrawal.id}/discard`,
             });
@@ -244,7 +222,11 @@ export default function WithdrawnProducts() {
         }
     };
 
-    const generatePDF = () => {
+    const generatePDF = async () => {
+        const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+            import('jspdf'),
+            import('jspdf-autotable'),
+        ]);
         const doc = new jsPDF();
 
         // Cabeçalho
@@ -279,18 +261,18 @@ export default function WithdrawnProducts() {
                 head: [['EAN', 'Descrição', 'Qtd', 'Data', 'Motivo']],
                 body: withdrawn.map(w => [
                     w.batch.product.ean,
-                    w.batch.product.name.substring(0, 30),
+                    w.batch.product.description.substring(0, 30),
                     w.withdrawnQuantity,
-                    format(new Date(w.withdrawnDate), 'dd/MM/yyyy'),
+                    formatDate(w.withdrawnDate, 'dd/MM/yyyy'),
                     reasonLabels[w.reason]
                 ]),
                 theme: 'grid',
                 headStyles: { fillColor: [220, 38, 38] },
             });
-            yPos = (doc as any).lastAutoTable.finalY + 10;
+            yPos = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
         }
 
-        // Produtos Retornados ⭐ NOVO
+        // Produtos Retornados
         const returned = withdrawals.filter(w => w.status === 'returned');
         if (returned.length > 0) {
             if (yPos > 250) {
@@ -298,28 +280,28 @@ export default function WithdrawnProducts() {
                 yPos = 20;
             }
             doc.setFontSize(12);
-            doc.text('✅ Produtos Retornados à Venda', 14, yPos);
+            doc.text('Produtos Retornados à Venda', 14, yPos);
             autoTable(doc, {
                 startY: yPos + 5,
                 head: [['EAN', 'Descrição', 'Qtd Ret.', 'Data Retirada', 'Data Retorno', 'Dias Fora']],
                 body: returned.map(w => {
                     const daysOut = Math.ceil(
-                        (new Date(w.returnedDate!).getTime() - new Date(w.withdrawnDate).getTime())
+                        (parseDateOnly(w.returnedDate!).getTime() - parseDateOnly(w.withdrawnDate).getTime())
                         / (1000 * 60 * 60 * 24)
                     );
                     return [
                         w.batch.product.ean,
-                        w.batch.product.name.substring(0, 25),
+                        w.batch.product.description.substring(0, 25),
                         w.returnedQuantity || 0,
-                        format(new Date(w.withdrawnDate), 'dd/MM/yyyy'),
-                        format(new Date(w.returnedDate!), 'dd/MM/yyyy'),
+                        formatDate(w.withdrawnDate, 'dd/MM/yyyy'),
+                        formatDate(w.returnedDate, 'dd/MM/yyyy'),
                         daysOut
                     ];
                 }),
                 theme: 'grid',
                 headStyles: { fillColor: [59, 130, 246] }, // Azul para destacar
             });
-            yPos = (doc as any).lastAutoTable.finalY + 10;
+            yPos = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
         }
 
         // Produtos Descartados
@@ -336,9 +318,9 @@ export default function WithdrawnProducts() {
                 head: [['EAN', 'Descrição', 'Qtd', 'Data', 'Motivo']],
                 body: discarded.map(w => [
                     w.batch.product.ean,
-                    w.batch.product.name.substring(0, 30),
+                    w.batch.product.description.substring(0, 30),
                     w.withdrawnQuantity,
-                    format(new Date(w.withdrawnDate), 'dd/MM/yyyy'),
+                    formatDate(w.withdrawnDate, 'dd/MM/yyyy'),
                     reasonLabels[w.reason]
                 ]),
                 theme: 'grid',
@@ -351,7 +333,7 @@ export default function WithdrawnProducts() {
 
     useEffect(() => {
         fetchWithdrawals();
-    }, [statusFilter, periodFilter]);
+    }, [fetchWithdrawals]);
 
     return (
         <AppLayout title="Produtos Retirados">
@@ -494,7 +476,7 @@ export default function WithdrawnProducts() {
                                             <TableRow key={withdrawal.id}>
                                                 <TableCell>
                                                     <div>
-                                                        <p className="font-medium">{withdrawal.batch.product.name}</p>
+                                                        <p className="font-medium">{withdrawal.batch.product.description}</p>
                                                         <p className="text-xs text-muted-foreground">EAN: {withdrawal.batch.product.ean}</p>
                                                     </div>
                                                 </TableCell>
@@ -502,7 +484,7 @@ export default function WithdrawnProducts() {
                                                     {withdrawal.withdrawnQuantity}
                                                 </TableCell>
                                                 <TableCell>
-                                                    {format(new Date(withdrawal.withdrawnDate), 'dd/MM/yyyy')}
+                                                    {formatDate(withdrawal.withdrawnDate, 'dd/MM/yyyy')}
                                                 </TableCell>
                                                 <TableCell>{withdrawal.withdrawnBy}</TableCell>
                                                 <TableCell>
@@ -574,7 +556,7 @@ export default function WithdrawnProducts() {
                                         <CardHeader className="pb-2 pt-4 px-4 flex flex-row items-start justify-between space-y-0">
                                             <div className="space-y-1 pr-2">
                                                 <CardTitle className="text-base font-semibold leading-tight line-clamp-2">
-                                                    {withdrawal.batch.product.name}
+                                                    {withdrawal.batch.product.description}
                                                 </CardTitle>
                                                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                                     <span className="font-mono">{withdrawal.batch.product.ean}</span>
@@ -613,7 +595,7 @@ export default function WithdrawnProducts() {
                                                     <p className="text-xs text-muted-foreground">Data Retirada</p>
                                                     <p className="text-sm font-semibold flex items-center gap-1.5">
                                                         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                                                        {format(new Date(withdrawal.withdrawnDate), 'dd/MM/yyyy')}
+                                                        {formatDate(withdrawal.withdrawnDate, 'dd/MM/yyyy')}
                                                     </p>
                                                 </div>
                                                 <div className="space-y-1">
@@ -646,7 +628,7 @@ export default function WithdrawnProducts() {
                                                         Retornado: {withdrawal.returnedQuantity} un
                                                     </p>
                                                     <p className="text-[10px] text-muted-foreground mt-0.5">
-                                                        Em {format(new Date(withdrawal.returnedDate!), 'dd/MM/yyyy')}
+                                                        Em {formatDate(withdrawal.returnedDate, 'dd/MM/yyyy')}
                                                     </p>
                                                 </div>
                                             )}
@@ -677,7 +659,7 @@ export default function WithdrawnProducts() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="py-2">
-                        <p className="font-medium text-sm">{selectedWithdrawal?.batch.product.name}</p>
+                        <p className="font-medium text-sm">{selectedWithdrawal?.batch.product.description}</p>
                         <p className="text-xs text-muted-foreground mt-1">Quantidade: {selectedWithdrawal?.withdrawnQuantity} unidades</p>
                     </div>
                     <DialogFooter>

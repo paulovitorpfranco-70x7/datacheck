@@ -19,6 +19,8 @@ import {
 } from '@/shared/ui/select';
 import { Loader2, Package, CheckCircle2 } from 'lucide-react';
 import { toast } from '../hooks/use-toast';
+import { api } from '@/infrastructure/http/api';
+import { errorMessage } from '@/infrastructure/http/HttpError';
 
 interface ProductRegisterModalProps {
     open: boolean;
@@ -56,64 +58,33 @@ const ProductRegisterModal = ({ open, onClose, ean, onSuccess }: ProductRegister
 
         setIsLoading(true);
 
-        const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+        const product = {
+            ean,
+            description,
+            averageCost: averageCost ? parseFloat(averageCost.replace(',', '.')) : 0,
+            stockCurve: (stockCurve || 'C') as 'A' | 'B' | 'C',
+        };
 
         try {
-            const token = localStorage.getItem('datacheck_token');
-            const response = await fetch(`${API_BASE_URL}/products`, {
+            await api.request({
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    ean,
-                    description,
-                    price: averageCost ? parseFloat(averageCost.replace(',', '.')) : 0, // Backend espera 'price' ou 'averageCost'? Verificarei Schema. Assumindo mapeamento correto no backend ou ajustando aqui.
-                    averageCost: averageCost ? parseFloat(averageCost.replace(',', '.')) : 0,
-                    stockCurve,
-                    unitsPerPackage: unitsPerPackage ? parseInt(unitsPerPackage, 10) : null,
-                }),
+                url: '/products',
+                body: { ...product, unitsPerPackage: unitsPerPackage ? parseInt(unitsPerPackage, 10) : null },
             });
 
-            const data = await response.json();
-
-            if (response.ok) {
-                setIsSuccess(true);
-
-                // CRITICAL FIX: Atualizar foundProduct IMEDIATAMENTE
-                // para permitir registro de lote sem delay
-                const productData = {
-                    ean,
-                    description,
-                    averageCost: averageCost ? parseFloat(averageCost.replace(',', '.')) : 0,
-                    stockCurve: (stockCurve || 'C') as 'A' | 'B' | 'C',
-                    id: data.id || data.productId // Captura o ID retornado
-                };
-
-                onSuccess(productData);
-
-                toast({
-                    title: "Produto cadastrado!",
-                    description: `${description} foi adicionado ao sistema.`,
-                });
-
-                // Aguardar 1.5s apenas para fechar o modal (UX)
-                setTimeout(() => {
-                    handleClose();
-                }, 1500);
-            } else {
-                toast({
-                    title: "Erro ao cadastrar",
-                    description: data.message || "Ocorreu um erro. Tente novamente.",
-                    variant: "destructive",
-                });
-            }
-        } catch (error) {
-            console.error(error);
+            setIsSuccess(true);
+            onSuccess(product);
             toast({
-                title: "Erro de conexão",
-                description: "Verifique se o servidor está rodando.",
+                title: "Produto cadastrado!",
+                description: `${description} foi adicionado ao sistema.`,
+            });
+
+            // Deixa a confirmação visível antes de fechar
+            setTimeout(handleClose, 1500);
+        } catch (error) {
+            toast({
+                title: "Erro ao cadastrar",
+                description: errorMessage(error, "Não foi possível cadastrar. Tente novamente."),
                 variant: "destructive",
             });
         } finally {

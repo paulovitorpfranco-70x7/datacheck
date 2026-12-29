@@ -14,8 +14,10 @@ import { Switch } from '@/shared/ui/switch';
 import { Loader2, Settings, Store as StoreIcon } from 'lucide-react';
 import { toast } from '../hooks/use-toast';
 import { Store, StoreService } from '../../application/services/StoreService';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
+import { api } from '@/infrastructure/http/api';
+import { errorMessage } from '@/infrastructure/http/HttpError';
+
+const storeService = new StoreService(api);
 
 interface EditStoreModalProps {
     open: boolean;
@@ -28,13 +30,6 @@ export const EditStoreModal = ({ open, onClose, onSuccess, store }: EditStoreMod
     const [name, setName] = useState('');
     const [active, setActive] = useState(true);
     const [isLoading, setIsLoading] = useState(false);
-
-    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-    const httpClient = new AuthenticatedHttpClient(
-        new FetchHttpClient(API_BASE_URL),
-        () => localStorage.getItem('datacheck_token')
-    );
-    const storeService = new StoreService(httpClient);
 
     useEffect(() => {
         if (store) {
@@ -72,10 +67,10 @@ export const EditStoreModal = ({ open, onClose, onSuccess, store }: EditStoreMod
 
             onSuccess();
             onClose();
-        } catch (error: any) {
+        } catch (error) {
             toast({
                 title: "Erro ao atualizar loja",
-                description: error.message || "Tente novamente.",
+                description: errorMessage(error, "Tente novamente."),
                 variant: "destructive",
             });
         } finally {

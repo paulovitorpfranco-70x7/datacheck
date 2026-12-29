@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
-import { findProductByEan } from '@/lib/data';
+import { api } from '@/infrastructure/http/api';
 
 export interface FoundProduct {
     ean: string;
@@ -11,12 +9,6 @@ export interface FoundProduct {
 }
 
 export type LookupStatus = 'idle' | 'found' | 'not-found' | 'loading';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-const httpClient = new AuthenticatedHttpClient(
-    new FetchHttpClient(API_BASE_URL),
-    () => localStorage.getItem('datacheck_token')
-);
 
 export function useProductLookup(ean: string) {
     const [foundProduct, setFoundProduct] = useState<FoundProduct | null>(null);
@@ -33,8 +25,7 @@ export function useProductLookup(ean: string) {
             setLookupStatus('loading');
 
             try {
-                // Try backend first
-                const response = await httpClient.request<{ found: boolean; product?: { ean: string; description: string; averageCost: number; id: string } }>({
+                const response = await api.request<{ found: boolean; product?: { ean: string; description: string; averageCost: number; id: string } }>({
                     method: 'GET',
                     url: `/products/${ean}`
                 });
@@ -49,22 +40,16 @@ export function useProductLookup(ean: string) {
                     });
                     setLookupStatus('found');
                 } else {
-                    fallbackToLocal();
+                    markNotFound();
                 }
             } catch (error) {
-                fallbackToLocal();
+                markNotFound();
             }
         };
 
-        const fallbackToLocal = () => {
-            const localProduct = findProductByEan(ean);
-            if (localProduct) {
-                setFoundProduct(localProduct);
-                setLookupStatus('found');
-            } else {
-                setFoundProduct(null);
-                setLookupStatus('not-found');
-            }
+        const markNotFound = () => {
+            setFoundProduct(null);
+            setLookupStatus('not-found');
         };
 
         const debounce = setTimeout(searchProduct, 300);

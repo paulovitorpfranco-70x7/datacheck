@@ -28,7 +28,7 @@ export class Withdrawal {
 
     @Index()
     @Column({ type: 'date', name: 'withdrawnDate' })
-    withdrawnDate!: Date;
+    withdrawnDate!: string; // yyyy-MM-dd
 
     @Column({ type: 'varchar', length: 100, name: 'withdrawnBy' })
     withdrawnBy!: string;
@@ -38,7 +38,7 @@ export class Withdrawal {
 
     // Campos de retorno (nullable)
     @Column({ type: 'date', nullable: true, name: 'returnedDate' })
-    returnedDate?: Date;
+    returnedDate?: string;
 
     @Column({ type: 'int', nullable: true, name: 'returnedQuantity' })
     returnedQuantity?: number;

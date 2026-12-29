@@ -9,6 +9,7 @@ import {
     JoinColumn,
     Index
 } from 'typeorm';
+import { daysBetween, today } from '../../../shared/date/date-only';
 import { Product } from './product.entity';
 
 @Entity('batches')
@@ -24,13 +25,13 @@ export class Batch {
 
     @Index()
     @Column({ type: 'date', name: 'expirationDate' })
-    expirationDate!: Date;
+    expirationDate!: string; // yyyy-MM-dd
 
     @Column({ type: 'boolean', default: false, name: 'is_external' })
     isExternal!: boolean;
 
     @Column({ type: 'date', nullable: true, name: 'arrival_date' })
-    arrivalDate!: Date | null;
+    arrivalDate!: string | null;
 
     @Column({ type: 'varchar', nullable: true, name: 'origin_store_name' })
     originStoreName!: string | null;
@@ -70,10 +71,7 @@ export class Batch {
      */
 
     getDaysRemaining(): number {
-        const expDate = new Date(this.expirationDate);
-        const now = new Date();
-        const diffTime = expDate.getTime() - now.getTime();
-        return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        return daysBetween(today(), this.expirationDate);
     }
 
     getStatus(): 'safe' | 'warning' | 'danger' | 'expired' {

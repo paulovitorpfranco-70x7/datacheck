@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Product, Batch } from './entities';
+import { ProductsService } from './services/products.service';
 import { ImportService } from './services/import.service';
 import { BatchService } from './services/batch.service';
 import { ProductsController } from './controllers/products.controller';
@@ -12,6 +13,7 @@ import { TypeOrmProductRepository } from '../../infrastructure/repositories/Type
     imports: [TypeOrmModule.forFeature([Product, Batch])],
     controllers: [ProductsController, BatchController],
     providers: [
+        ProductsService,
         ImportService,
         BatchService,
         {
@@ -23,7 +25,7 @@ import { TypeOrmProductRepository } from '../../infrastructure/repositories/Type
             useClass: TypeOrmProductRepository,
         },
     ],
-    exports: [TypeOrmModule, ImportService, BatchService],
+    exports: [BatchService],
 })
 export class ProductsModule { }
 

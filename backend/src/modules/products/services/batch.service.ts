@@ -1,9 +1,10 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { Between, LessThan, MoreThan, QueryFailedError } from 'typeorm';
+import { Between, LessThan, MoreThan, QueryFailedError, FindOptionsWhere } from 'typeorm';
 import { Batch } from '../entities/batch.entity';
 import { IBatchRepository } from '../../../domain/repositories/IBatchRepository';
 import { IProductRepository } from '../../../domain/repositories/IProductRepository';
 import { PaginationDto } from '../../../shared/dto/pagination.dto';
+import { addDays, today } from '../../../shared/date/date-only';
 import { TenantScope } from '../../../shared/tenant/require-tenant';
 import { UserRole } from '../../../core/auth/value-objects/user-role.vo';
 
@@ -30,43 +31,6 @@ export class BatchService {
         private productRepository: IProductRepository,
     ) { }
 
-    async create(
-        tenantId: string,
-        storeId: string,
-        userId: string,
-        data: {
-            productId: string;
-            quantity: number;
-            expirationDate: Date;
-            batchNumber?: string;
-            isExternal?: boolean;
-            arrivalDate?: Date;
-            originStoreName?: string;
-        }
-    ) {
-        // Verificar se produto existe (sem filtro de tenant - produtos são globais por enquanto)
-        const product = await this.productRepository.findOne({ where: { id: data.productId } });
-        if (!product) {
-            throw new NotFoundException('Produto não encontrado');
-        }
-
-        // TRAVA: tenantId, storeId e userId vêm do contexto, NUNCA do DTO
-        const batch = this.batchRepository.create({
-            productId: data.productId,
-            quantity: data.quantity,
-            expirationDate: data.expirationDate,
-            batchNumber: data.batchNumber || null,
-            isExternal: data.isExternal ?? false,
-            arrivalDate: data.arrivalDate || null,
-            originStoreName: data.originStoreName || null,
-            tenantId,  // Forçado do contexto
-            storeId,   // Forçado do contexto
-            createdByUserId: userId, // Isolamento por usuário
-        });
-
-        return this.batchRepository.save(batch);
-    }
-
     async createByEan(
         tenantId: string,
         storeId: string,
@@ -74,20 +38,20 @@ export class BatchService {
         data: {
             ean: string;
             quantity: number;
-            expirationDate: Date;
+            expirationDate: string;
             batchNumber?: string;
             isExternal?: boolean;
-            arrivalDate?: Date;
+            arrivalDate?: string;
             originStoreName?: string;
         }
     ) {
-        // Buscar produto por EAN
-        const product = await this.productRepository.findOne({ where: { ean: data.ean } });
+        // O EAN é procurado só no catálogo da própria empresa
+        const product = await this.productRepository.findOne({ where: { tenantId, ean: data.ean } });
         if (!product) {
             throw new NotFoundException('Produto não encontrado com este EAN');
         }
 
-        // TRAVA: tenantId, storeId e userId forçados do contexto
+        // TenantId, storeId e userId forçados do contexto
         const batch = this.batchRepository.create({
             productId: product.id,
             quantity: data.quantity,
@@ -109,21 +73,6 @@ export class BatchService {
         };
     }
 
-    /**
-     * TODO [FASE-4 | TECH-DEBT]:
-     *
-     * Implementar BatchCleanupJob quando houver volume significativo
-     * de batches zerados (>10k registros).
-     *
-     * Estratégia prevista:
-     * 1. Criar BatchCleanupService com @Cron
-     * 2. Remover batches com quantity = 0
-     * 3. Garantir ausência de withdrawals com status 'withdrawn'
-     * 4. Adicionar métricas/alertas de monitoramento
-     *
-     * Decisão consciente para MVP v1.0.
-     * Ref: docs/BATCH_CLEANUP.md
-     */
     async findAll(
         tenantId: string,
         storeId: string | null,
@@ -142,14 +91,7 @@ export class BatchService {
         const query = this.batchRepository
             .createQueryBuilder('batch')
             .leftJoinAndSelect('batch.product', 'product')
-            .leftJoin(
-                'withdrawals',
-                'withdrawal',
-                'withdrawal.batchId = batch.id AND withdrawal.status = :returnedStatus AND withdrawal.tenant_id = :tenantId',
-                { returnedStatus: 'returned', tenantId }
-            )
-            .addSelect('MAX(withdrawal.returnedDate)', 'lastReturnDate')
-            .where('batch.tenant_id = :tenantId', { tenantId }) // Use column name for raw SQL/manual where
+            .where('batch.tenant_id = :tenantId', { tenantId })
             .andWhere('batch.quantity > 0');
 
         if (storeId) {
@@ -168,22 +110,17 @@ export class BatchService {
             query.andWhere('batch.isExternal = :isExternal', { isExternal: filters.isExternal });
         }
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const in30Days = new Date(today);
-        in30Days.setDate(today.getDate() + 30);
-
-        const in90Days = new Date(today);
-        in90Days.setDate(today.getDate() + 90);
+        const now = today();
+        const in30Days = addDays(now, 30);
+        const in90Days = addDays(now, 90);
 
         if (filters?.status) {
             switch (filters.status) {
                 case 'expired':
-                    query.andWhere('batch.expirationDate < :today', { today });
+                    query.andWhere('batch.expirationDate < :now', { now });
                     break;
                 case 'danger':
-                    query.andWhere('batch.expirationDate >= :today AND batch.expirationDate <= :in30Days', { today, in30Days });
+                    query.andWhere('batch.expirationDate >= :now AND batch.expirationDate <= :in30Days', { now, in30Days });
                     break;
                 case 'warning':
                     query.andWhere('batch.expirationDate > :in30Days AND batch.expirationDate <= :in90Days', { in30Days, in90Days });
@@ -195,17 +132,19 @@ export class BatchService {
         }
 
         query
-            .groupBy('batch.id')
-            .addGroupBy('product.id')
             .orderBy('batch.expirationDate', 'ASC')
+            .addOrderBy('batch.id', 'ASC') // desempate, para nenhum lote repetir ou sumir entre páginas
             .skip(skip)
             .take(limit);
 
         const [batches, total] = await query.getManyAndCount();
 
+        const lastReturns = await this.batchRepository.findLastReturnDates(batches.map(({ id }) => id));
+
         const mappedBatches = batches.map((batch: Batch) => {
             return {
                 ...batch,
+                lastReturnDate: lastReturns.get(batch.id) ?? null,
                 daysRemaining: batch.getDaysRemaining(),
                 status: batch.getStatus(),
                 quantityAtRisk: batch.isAtRisk(),
@@ -229,11 +168,11 @@ export class BatchService {
         role: string,
         userId: string
     ) {
-        const today = new Date();
-        const in30Days = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
-        const in90Days = new Date(today.getTime() + 90 * 24 * 60 * 60 * 1000);
+        const now = today();
+        const in30Days = addDays(now, 30);
+        const in90Days = addDays(now, 90);
 
-        const baseWhere: any = { tenantId, quantity: MoreThan(0) };
+        const baseWhere: FindOptionsWhere<Batch> = { tenantId, quantity: MoreThan(0) };
         if (storeId) {
             baseWhere.storeId = storeId;
         }
@@ -243,9 +182,9 @@ export class BatchService {
 
         const [total, expired, danger, warning] = await Promise.all([
             this.batchRepository.count({ where: baseWhere }),
-            this.batchRepository.count({ where: { ...baseWhere, expirationDate: LessThan(today) } }),
-            this.batchRepository.count({ where: { ...baseWhere, expirationDate: Between(today, in30Days) } }),
-            this.batchRepository.count({ where: { ...baseWhere, expirationDate: Between(in30Days, in90Days) } }),
+            this.batchRepository.count({ where: { ...baseWhere, expirationDate: LessThan(now) } }),
+            this.batchRepository.count({ where: { ...baseWhere, expirationDate: Between(now, in30Days) } }),
+            this.batchRepository.count({ where: { ...baseWhere, expirationDate: Between(addDays(now, 31), in90Days) } }),
         ]);
 
         return {
@@ -268,7 +207,7 @@ export class BatchService {
         const query = this.batchRepository
             .createQueryBuilder('batch')
             .leftJoin('batch.product', 'product')
-            .select('product.stockCurve', 'curve') // Use actual property or column if needed
+            .select('product.stockCurve', 'curve')
             .addSelect('COUNT(batch.id)', 'count')
             .where('batch.tenant_id = :tenantId', { tenantId })
             .andWhere('batch.quantity > 0')
@@ -331,7 +270,7 @@ export class BatchService {
         id: string,
         data: {
             quantity?: number;
-            expirationDate?: Date;
+            expirationDate?: string;
             batchNumber?: string;
         }
     ) {
@@ -375,9 +314,9 @@ export class BatchService {
             query.andWhere('batch.store_id = :storeId', { storeId });
         }
 
-        const result = await query.getRawMany();
+        const result = await query.getRawMany<{ userId: string; userName: string | null; batchCount: string }>();
 
-        return result.map((row: any, index: number) => ({
+        return result.map((row, index) => ({
             rank: index + 1,
             userId: row.userId,
             name: row.userName || 'Usuário Desconhecido',
@@ -386,8 +325,10 @@ export class BatchService {
     }
 
     async getTrend(tenantId: string, storeId: string | null) {
-        const today = new Date();
-        const sixMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 5, 1);
+        const now = today();
+        // Primeiro dia do mês, cinco meses atrás: seis meses contando o atual
+        const [year, month] = now.split('-').map(Number) as [number, number];
+        const sixMonthsAgo = new Date(Date.UTC(year, month - 6, 1)).toISOString().slice(0, 10);
 
         const query = this.batchRepository
             .createQueryBuilder('batch')
@@ -395,7 +336,7 @@ export class BatchService {
             .addSelect('COUNT(batch.id)', 'count')
             .where('batch.tenant_id = :tenantId', { tenantId })
             .andWhere('batch.expirationDate >= :sixMonthsAgo', { sixMonthsAgo })
-            .andWhere('batch.expirationDate < :today', { today })
+            .andWhere('batch.expirationDate < :now', { now })
             .groupBy("TO_CHAR(batch.expirationDate, 'YYYY-MM')")
             .orderBy("month", 'ASC');
 
@@ -403,12 +344,12 @@ export class BatchService {
             query.andWhere('batch.store_id = :storeId', { storeId });
         }
 
-        const result = await query.getRawMany();
+        const result = await query.getRawMany<{ month: string; count: string }>();
 
         const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
-        return result.map((row: any) => {
-            const [year, month] = row.month.split('-');
+        return result.map((row) => {
+            const [year, month] = row.month.split('-') as [string, string];
             const monthIndex = parseInt(month, 10) - 1;
             return {
                 month: monthNames[monthIndex],

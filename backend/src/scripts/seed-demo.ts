@@ -60,16 +60,15 @@ const BATCHES: Array<[number, string, string, number, number]> = [
     [1, STORE_PRAIA_ID, '3002', 50, 260],
 ];
 
-function daysFromNow(days: number): Date {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return date;
+function daysFromNow(days: number): string {
+    return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 async function clearDemo(manager: EntityManager): Promise<void> {
     await manager.delete(Notification, { tenantId: TENANT_ID });
     await manager.delete(Withdrawal, { tenantId: TENANT_ID });
     await manager.delete(Batch, { tenantId: TENANT_ID });
+    await manager.delete(Product, { tenantId: TENANT_ID });
     await manager.delete(UserOrmEntity, { tenantId: TENANT_ID });
     await manager.delete(StoreOrmEntity, { tenantId: TENANT_ID });
 }
@@ -98,11 +97,7 @@ export async function seedDemo(dataSource: DataSource): Promise<void> {
             });
         }
 
-        await manager.upsert(Product, PRODUCTS, ['ean']);
-        const products = await Promise.all(
-            PRODUCTS.map(({ ean }) => manager.findOneByOrFail(Product, { ean })),
-        );
-
+        const products = await manager.save(Product, PRODUCTS.map((product) => manager.create(Product, { ...product, tenantId: TENANT_ID })));
         const batches = await manager.save(Batch, BATCHES.map(([product, storeId, author, quantity, days], index) =>
             manager.create(Batch, {
                 productId: products[product]!.id,
@@ -117,14 +112,14 @@ export async function seedDemo(dataSource: DataSource): Promise<void> {
 
         const base = { tenantId: TENANT_ID, storeId: STORE_CENTRO_ID, withdrawnBy: 'Bia Vendedora' };
         await manager.save(Withdrawal, [
-            { ...base, batchId: batches[0]!.id, withdrawnQuantity: 6, withdrawnDate: daysFromNow(-8), reason: 'Vencido', status: 'discarded' },
-            { ...base, batchId: batches[1]!.id, withdrawnQuantity: 3, withdrawnDate: daysFromNow(-1), reason: 'Vencido', status: 'withdrawn' },
+            { ...base, batchId: batches[0]!.id, withdrawnQuantity: 6, withdrawnDate: daysFromNow(-8), reason: 'expired', status: 'discarded' },
+            { ...base, batchId: batches[1]!.id, withdrawnQuantity: 3, withdrawnDate: daysFromNow(-1), reason: 'expired', status: 'withdrawn' },
             {
                 ...base,
                 batchId: batches[4]!.id,
                 withdrawnQuantity: 5,
                 withdrawnDate: daysFromNow(-4),
-                reason: 'Vencimento próximo',
+                reason: 'expiring',
                 status: 'returned',
                 returnedQuantity: 5,
                 returnedDate: daysFromNow(-3),

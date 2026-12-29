@@ -38,7 +38,7 @@ export class Notification {
     type!: 'expired' | 'warning' | 'info';
 
     @Column({ type: 'jsonb', nullable: true })
-    metadata?: Record<string, any>; // Para guardar batchId, productId etc
+    metadata?: Record<string, unknown>; // Para guardar batchId, productId etc
 
     @CreateDateColumn({ name: 'created_at' })
     createdAt!: Date;

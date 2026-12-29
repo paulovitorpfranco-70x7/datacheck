@@ -2,29 +2,27 @@
  * ProductsImportContext
  *
  * Presentation Layer context for product import functionality.
- * Follows the same composition pattern as StockContext.
  */
 
 import { createContext, useContext, ReactNode, useMemo } from 'react';
 import type { ProductsImportPort } from '@/application/ports/ProductsImportPort';
+import type { HttpClient } from '@/infrastructure/http/HttpClient';
 import { ProductsImportAdapter } from '@/infrastructure/adapters/ProductsImportAdapter';
 
 const ProductsImportContext = createContext<ProductsImportPort | undefined>(undefined);
 
 interface ProductsImportProviderProps {
-    baseUrl: string;
-    getToken: () => string | null;
+    httpClient: HttpClient;
     children: ReactNode;
 }
 
 export function ProductsImportProvider({
-    baseUrl,
-    getToken,
+    httpClient,
     children,
 }: ProductsImportProviderProps) {
     const adapter: ProductsImportPort = useMemo(() => {
-        return new ProductsImportAdapter(baseUrl, getToken);
-    }, [baseUrl, getToken]);
+        return new ProductsImportAdapter(httpClient);
+    }, [httpClient]);
 
     return (
         <ProductsImportContext.Provider value={adapter}>

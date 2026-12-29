@@ -21,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
 import { AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from '../hooks/use-toast';
+import { errorMessage } from '@/infrastructure/http/HttpError';
 
 interface WithdrawModalProps {
     open: boolean;
@@ -70,18 +71,12 @@ export default function WithdrawModal({ open, onClose, batch, onConfirm }: Withd
             setReason('');
             setDate(format(new Date(), 'yyyy-MM-dd'));
             onClose();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Erro ao retirar produto:', error);
-
-            // Tentar extrair mensagem amigável do backend
-            const backendMessage = error.body?.message || error.body?.error || error.message;
-            const displayMessage = Array.isArray(backendMessage)
-                ? backendMessage[0]
-                : backendMessage;
 
             toast({
                 title: "Erro ao retirar",
-                description: displayMessage || "Erro ao retirar produto",
+                description: errorMessage(error, "Erro ao retirar produto"),
                 variant: "destructive",
             });
         } finally {

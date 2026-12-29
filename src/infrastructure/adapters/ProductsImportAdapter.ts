@@ -2,72 +2,27 @@
  * ProductsImportAdapter
  *
  * Infrastructure Layer adapter for product import.
- * This adapter handles file uploads using native fetch with FormData,
- * isolated from the shared HttpClient to avoid polluting the global contract.
+ * The spreadsheet is read in the browser; the API receives only its rows.
  */
 
-import type { ProductsImportPort, ImportProductsResult } from '../../application/ports/ProductsImportPort';
+import type { ProductsImportPort, ImportProductsResult, SpreadsheetRow } from '../../application/ports/ProductsImportPort';
+import type { HttpClient } from '../http/HttpClient';
+import { errorMessage } from '../http/HttpError';
 
 export class ProductsImportAdapter implements ProductsImportPort {
-    constructor(
-        private readonly baseUrl: string,
-        private readonly getToken: () => string | null
-    ) { }
+    constructor(private readonly httpClient: HttpClient) { }
 
-    async importFromFile(file: File): Promise<ImportProductsResult> {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const token = this.getToken();
-        const headers: HeadersInit = {};
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
+    async importBatch(rows: SpreadsheetRow[]): Promise<ImportProductsResult> {
+        try {
+            const response = await this.httpClient.request<ImportProductsResult>({
+                method: 'POST',
+                url: '/products/import-batch',
+                body: rows,
+            });
+            return response.data;
+        } catch (error) {
+            const message = errorMessage(error, 'Não foi possível enviar estas linhas');
+            return { success: false, message, imported: 0, errors: [message] };
         }
-
-        const response = await fetch(`${this.baseUrl}/products/import`, {
-            method: 'POST',
-            body: formData,
-            headers,
-        });
-
-        if (!response.ok) {
-            return {
-                success: false,
-                message: `Erro HTTP ${response.status}: ${response.statusText}`,
-                imported: 0,
-                errors: [`Servidor retornou status ${response.status}`],
-            };
-        }
-
-        const data = await response.json();
-        return data as ImportProductsResult;
-    }
-
-    async importBatch(products: any[]): Promise<ImportProductsResult> {
-        const token = this.getToken();
-        const headers: HeadersInit = {
-            'Content-Type': 'application/json',
-        };
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
-
-        const response = await fetch(`${this.baseUrl}/products/import-batch`, {
-            method: 'POST',
-            body: JSON.stringify(products),
-            headers,
-        });
-
-        if (!response.ok) {
-            return {
-                success: false,
-                message: `Erro HTTP ${response.status}: ${response.statusText}`,
-                imported: 0,
-                errors: [`Servidor retornou status ${response.status}`],
-            };
-        }
-
-        const data = await response.json();
-        return data as ImportProductsResult;
     }
 }

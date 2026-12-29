@@ -12,16 +12,13 @@ export interface ImportProductsResult {
     errors: string[];
 }
 
+/** Uma linha da planilha: título da coluna e valor da célula. */
+export type SpreadsheetRow = Record<string, unknown>;
+
 export interface ProductsImportPort {
     /**
-     * Imports products from an Excel/ODS file.
-     * @param file - File to be imported
-     */
-    importFromFile(file: File): Promise<ImportProductsResult>;
-
-    /**
      * Imports a batch of products directly via JSON.
-     * @param products - Array of product objects
+     * @param rows - Spreadsheet rows, as read in the browser
      */
-    importBatch(products: any[]): Promise<ImportProductsResult>;
+    importBatch(rows: SpreadsheetRow[]): Promise<ImportProductsResult>;
 }

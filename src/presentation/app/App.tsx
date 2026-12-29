@@ -1,28 +1,14 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/shared/ui/toaster";
 import { Toaster as Sonner } from "@/shared/ui/sonner";
 import { TooltipProvider } from "@/shared/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import ProtectedRoute from "../components/ProtectedRoute";
 import Login from "../pages/Login";
-import ControlTable from "../pages/ControlTable";
-import WithdrawnProducts from '../pages/WithdrawnProducts';
-import EmployeeDashboard from "../pages/EmployeeDashboard";
-import ManagerDashboard from "../pages/ManagerDashboard";
-import BatchRegister from "../pages/BatchRegister";
-import ProductImport from "../pages/ProductImport";
-import UserManagement from "../pages/UserManagement";
-import { StoreList } from "../pages/StoreList";
-import OtherBranchesTable from "../pages/OtherBranchesTable";
-import RegisterExternalBatch from "../pages/RegisterExternalBatch";
 import NotFound from "../pages/NotFound";
 
 // Infrastructure - HttpClient
-import { FetchHttpClient } from "@/infrastructure/http/FetchHttpClient";
-import { AuthenticatedHttpClient } from "@/infrastructure/http/AuthenticatedHttpClient";
-
-// Presentation - Stock Composition Bridge
-import { StockCompositionProvider } from "./StockCompositionProvider";
+import { api, publicApi } from "@/infrastructure/http/api";
 
 // Presentation - Auth Composition Bridge
 import { AuthCompositionProvider } from "./AuthCompositionProvider";
@@ -33,26 +19,27 @@ import { ProductsImportProvider } from "../contexts/ProductsImportContext";
 // Presentation - Theme Provider
 import { ThemeProvider } from "../contexts/ThemeContext";
 
-// ═══════════════════════════════════════════════════════════════
-// Instâncias de Infrastructure (criadas UMA única vez)
-// ═══════════════════════════════════════════════════════════════
-// API URL: usa variável de ambiente ou fallback para localhost
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
-const queryClient = new QueryClient();
-const httpClient = new FetchHttpClient(API_BASE_URL);
-const authedHttpClient = new AuthenticatedHttpClient(httpClient, () => localStorage.getItem("datacheck_token"));
-const getToken = () => localStorage.getItem("datacheck_token");
+// Páginas carregadas só quando abertas
+const EmployeeDashboard = lazy(() => import("../pages/EmployeeDashboard"));
+const ManagerDashboard = lazy(() => import("../pages/ManagerDashboard"));
+const ControlTable = lazy(() => import("../pages/ControlTable"));
+const WithdrawnProducts = lazy(() => import("../pages/WithdrawnProducts"));
+const BatchRegister = lazy(() => import("../pages/BatchRegister"));
+const OtherBranchesTable = lazy(() => import("../pages/OtherBranchesTable"));
+const RegisterExternalBatch = lazy(() => import("../pages/RegisterExternalBatch"));
+const ProductImport = lazy(() => import("../pages/ProductImport"));
+const UserManagement = lazy(() => import("../pages/UserManagement"));
+const StoreList = lazy(() => import("../pages/StoreList").then((page) => ({ default: page.StoreList })));
 
 const App = () => (
   <ThemeProvider>
-    <QueryClientProvider client={queryClient}>
-      <AuthCompositionProvider httpClient={httpClient}>
-        <StockCompositionProvider httpClient={authedHttpClient}>
-          <ProductsImportProvider baseUrl={API_BASE_URL} getToken={getToken}>
+      <AuthCompositionProvider httpClient={publicApi}>
+          <ProductsImportProvider httpClient={api}>
             <TooltipProvider>
               <Toaster />
               <Sonner />
-              <BrowserRouter>
+              <BrowserRouter basename={import.meta.env.BASE_URL}>
+                <Suspense fallback={<p className="p-6 text-muted-foreground">Carregando...</p>}>
                 <Routes>
                   {/* Rota pública */}
                   <Route path="/login" element={<Login />} />
@@ -110,12 +97,6 @@ const App = () => (
                       <UserManagement />
                     </ProtectedRoute>
                   } />
-
-                  <Route path="/usuarios" element={
-                    <ProtectedRoute requiredRoles={['supervisor', 'store_manager']}>
-                      <UserManagement />
-                    </ProtectedRoute>
-                  } />
                   <Route path="/lojas" element={
                     <ProtectedRoute requiredRoles={['supervisor', 'store_manager']}>
                       <StoreList />
@@ -123,12 +104,11 @@ const App = () => (
                   } />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
+                </Suspense>
               </BrowserRouter>
             </TooltipProvider>
           </ProductsImportProvider>
-        </StockCompositionProvider>
       </AuthCompositionProvider>
-    </QueryClientProvider>
   </ThemeProvider>
 );
 

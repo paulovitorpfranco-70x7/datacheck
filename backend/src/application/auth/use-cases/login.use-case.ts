@@ -21,7 +21,7 @@ export interface LoginInput {
 
 export interface LoginOutput {
     token: string;
-    refreshToken: string; // [NEW] Refresh Token
+    refreshToken: string;
     user: User;
 }
 
@@ -30,20 +30,13 @@ export class LoginUseCase {
         private readonly userRepository: IUserRepository,
         private readonly passwordHasher: IPasswordHasher,
         private readonly tokenService: ITokenService,
-        private readonly refreshTokenRepository: IRefreshTokenRepository, // [NEW]
+        private readonly refreshTokenRepository: IRefreshTokenRepository,
     ) { }
 
     async execute(input: LoginInput): Promise<LoginOutput> {
         // 1. Buscar usuário por matrícula primeiro, depois por CPF
-        let user: User | null = null;
-        try {
-            user = await this.userRepository.findByMatricula(input.identifier);
-        } catch {
-            // Coluna matricula pode não existir ainda — ignora e tenta CPF
-        }
-        if (!user) {
-            user = await this.userRepository.findByCpf(input.identifier);
-        }
+        const user = await this.userRepository.findByMatricula(input.identifier)
+            ?? await this.userRepository.findByCpf(input.identifier);
 
         if (!user) {
             throw new InvalidCredentialsError();
@@ -72,7 +65,7 @@ export class LoginUseCase {
             storeId: user.storeId,
         });
 
-        // 5. [NEW] Gerar Refresh Token
+        // 5. Gerar Refresh Token
         const refreshTokenValue = crypto.randomBytes(32).toString('hex');
         const refreshTokenHash = crypto.createHash('sha256').update(refreshTokenValue).digest('hex');
         const expiresAt = new Date();

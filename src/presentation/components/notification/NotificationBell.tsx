@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, Check } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { api } from '@/infrastructure/http/api';
 import { cn } from '@/lib/utils';
 
 interface Notification {
@@ -18,27 +19,15 @@ export function NotificationBell() {
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
-    // Usa variável de ambiente ou fallback para relativa (Vercel)
-    // Se estiver em dev (localhost), usa a var ou o localhost:3000
-    // Se estiver em prod (Vercel), a relativa /api costuma funcionar melhor se tiver rewrites,
-    // mas aqui vamos alinhar com o ManagerDashboard que usa VITE_API_BASE_URL
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:3000' : '/api');
-    const API_URL = baseUrl.replace(/\/+$/, '');
-
-    const fetchNotifications = async () => {
+    const fetchNotifications = useCallback(async () => {
         if (!token) return;
         try {
-            const res = await fetch(`${API_URL}/notifications`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            if (res.ok) {
-                const data = await res.json();
-                setNotifications(data);
-            }
+            const response = await api.request<Notification[]>({ method: 'GET', url: '/notifications' });
+            setNotifications(response.data);
         } catch (e) {
             console.error('Failed to fetch notifications', e);
         }
-    };
+    }, [token]);
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -46,7 +35,7 @@ export function NotificationBell() {
             const interval = setInterval(fetchNotifications, 60000); // 1 min poll
             return () => clearInterval(interval);
         }
-    }, [isAuthenticated, token]);
+    }, [isAuthenticated, fetchNotifications]);
 
     useEffect(() => {
         // Close on click outside
@@ -65,10 +54,7 @@ export function NotificationBell() {
         try {
             // Optimistic update
             setNotifications(prev => prev.filter(n => n.id !== id));
-            await fetch(`${API_URL}/notifications/${id}/read`, {
-                method: 'PATCH',
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            await api.request({ method: 'PATCH', url: `/notifications/${id}/read` });
         } catch (e) {
             fetchNotifications(); // Revert on error
         }
@@ -77,10 +63,7 @@ export function NotificationBell() {
     const markAllRead = async () => {
         if (!token) return;
         setNotifications([]);
-        await fetch(`${API_URL}/notifications/mark-all-read`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` }
-        });
+        await api.request({ method: 'POST', url: '/notifications/mark-all-read' });
     };
 
     const unreadCount = notifications.length;

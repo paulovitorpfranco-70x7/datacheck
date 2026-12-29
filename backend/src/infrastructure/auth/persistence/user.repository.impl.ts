@@ -8,7 +8,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, Repository } from 'typeorm';
 import { User } from '../../../core/auth/entities/user.entity';
 import { IUserRepository } from '../../../application/auth/ports/user.repository';
 import { UserOrmEntity } from './user.orm-entity';
@@ -31,12 +31,12 @@ export class UserRepositoryImpl implements IUserRepository {
 
     /**
      * Busca por ID COM filtro de tenant.
-     * TRAVA: system_admin (tenantId=null) pode buscar qualquer usuário.
+     * System_admin (tenantId=null) pode buscar qualquer usuário.
      */
     async findById(tenantId: string | null, id: string): Promise<User | null> {
-        const where: any = { id };
+        const where: FindOptionsWhere<UserOrmEntity> = { id };
 
-        // TRAVA: se não for system_admin, filtrar por tenant
+        // Se não for system_admin, filtrar por tenant
         if (tenantId !== null) {
             where.tenantId = tenantId;
         }
@@ -47,12 +47,12 @@ export class UserRepositoryImpl implements IUserRepository {
 
     /**
      * Lista todos os usuários COM filtro de tenant.
-     * TRAVA: system_admin (tenantId=null) vê todos, outros veem apenas seu tenant.
+     * System_admin (tenantId=null) vê todos, outros veem apenas seu tenant.
      */
     async findAll(tenantId: string | null, storeId: string | null = null): Promise<User[]> {
-        const where: any = {};
+        const where: FindOptionsWhere<UserOrmEntity> = {};
 
-        // TRAVA: se não for system_admin, filtrar por tenant
+        // Se não for system_admin, filtrar por tenant
         if (tenantId !== null) {
             where.tenantId = tenantId;
         }

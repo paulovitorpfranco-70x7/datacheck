@@ -4,7 +4,7 @@
  * Página para gestores gerenciarem usuários do sistema.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth, UserRole } from '../contexts/AuthContext';
 import AppLayout from '../components/layout/AppLayout';
 import { Button } from '@/shared/ui/button';
@@ -38,9 +38,11 @@ import { Badge } from '@/shared/ui/badge';
 import { Users, Plus, Pencil, UserCheck, UserX, Loader2, Search, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
+import { api } from '@/infrastructure/http/api';
 import { Store, StoreService } from '../../application/services/StoreService';
+import { errorMessage } from '@/infrastructure/http/HttpError';
+
+const storeService = new StoreService(api);
 
 interface User {
     id: string;
@@ -61,7 +63,7 @@ const allRoleOptions = [
 ];
 
 const UserManagement = () => {
-    const { token, isAdmin } = useAuth();
+    const { isAdmin } = useAuth();
 
     // A API recusa outros perfis para o gerente; a tela só mostra o que ele pode escolher
     const roleOptions = isAdmin() ? allRoleOptions : allRoleOptions.filter((option) => option.value === 'employee');
@@ -82,18 +84,9 @@ const UserManagement = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
 
-    // HTTP Client com autenticação JWT
-    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-    const httpClient = new AuthenticatedHttpClient(
-        new FetchHttpClient(API_BASE_URL),
-        () => localStorage.getItem('datacheck_token')
-    );
-
-    const storeService = new StoreService(httpClient);
-
-    const fetchUsers = async () => {
+    const fetchUsers = useCallback(async () => {
         try {
-            const response = await httpClient.request<{ success: boolean; data: User[] }>({
+            const response = await api.request<{ success: boolean; data: User[] }>({
                 method: 'GET',
                 url: '/users'
             });
@@ -105,21 +98,21 @@ const UserManagement = () => {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, []);
 
-    useEffect(() => {
-        fetchUsers();
-        loadStores();
-    }, [token]);
-
-    const loadStores = async () => {
+    const loadStores = useCallback(async () => {
         try {
             const data = await storeService.list();
             setStores(data);
         } catch (error) {
             console.error('Erro ao carregar lojas:', error);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        fetchUsers();
+        loadStores();
+    }, [fetchUsers, loadStores]);
 
     const formatCpf = (value: string | null | undefined) => {
         if (!value) return '';
@@ -183,7 +176,7 @@ const UserManagement = () => {
                     storeId: formData.storeId || undefined,
                 };
 
-            await httpClient.request({
+            await api.request({
                 method: editingUser ? 'PATCH' : 'POST',
                 url,
                 body,
@@ -191,8 +184,8 @@ const UserManagement = () => {
 
             setIsModalOpen(false);
             fetchUsers();
-        } catch (err: any) {
-            setError(err.message || 'Erro ao salvar usuário');
+        } catch (err) {
+            setError(errorMessage(err, 'Erro ao salvar usuário'));
         } finally {
             setIsSubmitting(false);
         }
@@ -200,7 +193,7 @@ const UserManagement = () => {
 
     const handleToggleActive = async (user: User) => {
         try {
-            await httpClient.request({
+            await api.request({
                 method: 'PATCH',
                 url: `/users/${user.id}`,
                 body: { active: !user.active },
@@ -217,14 +210,14 @@ const UserManagement = () => {
         }
 
         try {
-            await httpClient.request({
+            await api.request({
                 method: 'DELETE',
                 url: `/users/${user.id}`,
             });
             fetchUsers();
-        } catch (err: any) {
+        } catch (err) {
             console.error('Erro ao excluir usuário:', err);
-            setError(err.message || 'Erro ao excluir usuário');
+            setError(errorMessage(err, 'Erro ao excluir usuário'));
             // Timeout para limpar erro após 5 segundos
             setTimeout(() => setError(''), 5000);
         }

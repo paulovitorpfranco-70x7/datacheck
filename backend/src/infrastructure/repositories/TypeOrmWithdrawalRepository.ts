@@ -1,7 +1,6 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindManyOptions, FindOneOptions, Repository } from 'typeorm';
 import { Withdrawal } from '../../modules/withdrawals/entities/withdrawal.entity';
 import { IWithdrawalRepository } from '../../domain/repositories/IWithdrawalRepository';
 
@@ -20,11 +19,11 @@ export class TypeOrmWithdrawalRepository implements IWithdrawalRepository {
         return this.typeOrmRepo.save(withdrawal);
     }
 
-    async findOne(options: any): Promise<Withdrawal | null> {
+    async findOne(options: FindOneOptions<Withdrawal>): Promise<Withdrawal | null> {
         return this.typeOrmRepo.findOne(options);
     }
 
-    async findAll(options: any): Promise<Withdrawal[]> {
+    async findAll(options: FindManyOptions<Withdrawal>): Promise<Withdrawal[]> {
         return this.typeOrmRepo.find(options);
     }
 

@@ -1,4 +1,5 @@
-import { IsNotEmpty, IsString, IsNumber, IsDateString, IsOptional, Min, IsBoolean } from 'class-validator';
+import { IsNotEmpty, IsString, IsNumber, IsOptional, Min, IsBoolean } from 'class-validator';
+import { IsDateOnly } from '../../../shared/dto/date-only';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateBatchDto {
@@ -15,7 +16,7 @@ export class CreateBatchDto {
 
     @ApiProperty({ example: '2025-12-31', description: 'Data de validade (YYYY-MM-DD)' })
     @IsNotEmpty({ message: 'Data de validade é obrigatória' })
-    @IsDateString({}, { message: 'Data de validade deve ser uma data válida string ISO' })
+    @IsDateOnly()
     expirationDate: string;
 
     @ApiProperty({ example: 'LOTE-001', required: false, description: 'Número de lote interno' })
@@ -30,7 +31,7 @@ export class CreateBatchDto {
 
     @ApiProperty({ example: '2025-02-08', required: false, description: 'Data de chegada do lote externo' })
     @IsOptional()
-    @IsDateString()
+    @IsDateOnly()
     arrivalDate?: string;
 
     @ApiProperty({ example: 'Filial Centro', required: false, description: 'Nome da loja de origem' })

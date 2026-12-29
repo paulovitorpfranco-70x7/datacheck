@@ -1,15 +1,13 @@
-import { IsInt, IsDateString, IsString, Min, IsOptional } from 'class-validator';
+import { IsInt, IsString, Min, IsOptional } from 'class-validator';
+import { IsDateOnly } from '../../../shared/dto/date-only';
 
 export class ReturnWithdrawalDto {
-    @IsDateString()
-    returnedDate!: string; // ISO date string
+    @IsDateOnly()
+    returnedDate!: string;
 
     @IsInt()
     @Min(1)
     returnedQuantity!: number;
-
-    @IsString()
-    returnedBy!: string;
 
     @IsOptional()
     @IsString()

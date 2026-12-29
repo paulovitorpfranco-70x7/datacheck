@@ -13,8 +13,10 @@ import {
 import { Loader2, Store as StoreIcon } from 'lucide-react';
 import { toast } from '../hooks/use-toast';
 import { StoreService } from '../../application/services/StoreService';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
+import { api } from '@/infrastructure/http/api';
+import { errorMessage } from '@/infrastructure/http/HttpError';
+
+const storeService = new StoreService(api);
 
 interface CreateStoreModalProps {
     open: boolean;
@@ -25,13 +27,6 @@ interface CreateStoreModalProps {
 export const CreateStoreModal = ({ open, onClose, onSuccess }: CreateStoreModalProps) => {
     const [name, setName] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-
-    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-    const httpClient = new AuthenticatedHttpClient(
-        new FetchHttpClient(API_BASE_URL),
-        () => localStorage.getItem('datacheck_token')
-    );
-    const storeService = new StoreService(httpClient);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -56,10 +51,10 @@ export const CreateStoreModal = ({ open, onClose, onSuccess }: CreateStoreModalP
             setName('');
             onSuccess();
             onClose();
-        } catch (error: any) {
+        } catch (error) {
             toast({
                 title: "Erro ao criar loja",
-                description: error.message || "Tente novamente.",
+                description: errorMessage(error, "Tente novamente."),
                 variant: "destructive",
             });
         } finally {

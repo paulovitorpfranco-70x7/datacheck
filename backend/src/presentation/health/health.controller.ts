@@ -1,7 +1,7 @@
 /**
  * Health Controller
  * 
- * OBS-002: Endpoint público para monitoramento de uptime.
+ * Endpoint público para monitoramento de uptime.
  * Usado por UptimeRobot, Pingdom, etc.
  */
 

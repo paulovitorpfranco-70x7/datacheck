@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -48,7 +48,7 @@ import {
   RotateCcw,
   Trash,
 } from 'lucide-react';
-import { statusLabels, statusColors, rowColors } from '@/lib/data';
+import { statusLabels, statusColors, rowColors } from '../shared/batchStatusStyle';
 import AppLayout from '../components/layout/AppLayout';
 import WithdrawModal from '../components/WithdrawModal';
 import ExportButtons from '../components/ExportButtons';
@@ -56,8 +56,9 @@ import EditBatchModal from '../components/EditBatchModal';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from '../hooks/use-toast';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
+import { api } from '@/infrastructure/http/api';
+import { fetchAllPages } from '@/infrastructure/http/fetchAllPages';
+import { formatDate } from '@/lib/dateOnly';
 
 type StatusType = 'safe' | 'warning' | 'danger' | 'expired';
 type FilterStatus = 'all' | StatusType;
@@ -95,41 +96,24 @@ const ControlTable = () => {
   const [activeFilter, setActiveFilter] = useState<FilterStatus>('all');
   const [batches, setBatches] = useState<BatchWithProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedBatch, setSelectedBatch] = useState<BatchWithProduct | null>(null);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // HTTP Client com autenticação JWT
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-  const httpClient = new AuthenticatedHttpClient(
-    new FetchHttpClient(API_BASE_URL),
-    () => localStorage.getItem('datacheck_token')
-  );
-
   // Buscar lotes do backend
-  const fetchBatches = async () => {
+  const fetchBatches = useCallback(async () => {
     setIsLoading(true);
     try {
-      const url = activeFilter === 'all'
-        ? '/batches?isExternal=false'
-        : `/batches?isExternal=false&status=${activeFilter}`;
-
-      const response = await httpClient.request<{ data: BatchWithProduct[]; batches?: BatchWithProduct[] }>({
-        method: 'GET',
-        url
-      });
-      // Suporta tanto o novo formato (data) quanto o antigo (batches) para resiliência
-      setBatches(response.data.data || response.data.batches || []);
+      setBatches(await fetchAllPages<BatchWithProduct>(api, '/batches', { isExternal: 'false' }));
     } catch (error) {
       console.error('Erro ao buscar lotes:', error);
       setBatches([]);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   const handleWithdraw = (batch: BatchWithProduct) => {
     setSelectedBatch(batch);
@@ -148,13 +132,10 @@ const ControlTable = () => {
     reason: string;
   }) => {
     try {
-      await httpClient.request({
+      await api.request({
         method: 'POST',
         url: '/withdrawals',
-        body: {
-          ...data,
-          withdrawnBy: 'Usuário Atual', // TODO: pegar do contexto de autenticação
-        },
+        body: data,
       });
 
       toast({
@@ -177,7 +158,7 @@ const ControlTable = () => {
     batchNumber?: string;
   }) => {
     try {
-      await httpClient.request({
+      await api.request({
         method: 'PATCH',
         url: `/batches/${data.batchId}`,
         body: {
@@ -210,7 +191,7 @@ const ControlTable = () => {
 
     setIsDeleting(true);
     try {
-      await httpClient.request({
+      await api.request({
         method: 'DELETE',
         url: `/batches/${selectedBatch.id}`,
       });
@@ -236,18 +217,16 @@ const ControlTable = () => {
 
   useEffect(() => {
     fetchBatches();
-  }, [activeFilter]);
+  }, [fetchBatches]);
 
   const filteredBatches = useMemo(() => {
-    if (!searchQuery) return batches;
+    const search = searchQuery.trim().toLowerCase();
 
-    return batches.filter((batch) => {
-      const matchesSearch =
-        batch.product.ean.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        batch.product.description.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesSearch;
-    });
-  }, [searchQuery, batches]);
+    return batches.filter(({ status, product }) =>
+      (activeFilter === 'all' || status === activeFilter) &&
+      (product.ean.includes(search) || product.description.toLowerCase().includes(search))
+    );
+  }, [activeFilter, searchQuery, batches]);
 
   const statusCounts = useMemo(() => {
     return {
@@ -404,7 +383,7 @@ const ControlTable = () => {
                                 </TooltipTrigger>
                                 <TooltipContent>
                                   <p className="text-xs font-medium">
-                                    ✅ Retornou à venda em {format(new Date(batch.lastReturnDate), "dd/MM/yyyy", { locale: ptBR })}
+                                    Retornou à venda em {formatDate(batch.lastReturnDate, "dd/MM/yyyy", { locale: ptBR })}
                                   </p>
                                 </TooltipContent>
                               </Tooltip>
@@ -451,7 +430,7 @@ const ControlTable = () => {
                         </div>
                       </TableCell>
                       <TableCell className="text-xs">
-                        {format(new Date(batch.expirationDate), "dd MMM yyyy", { locale: ptBR })}
+                        {formatDate(batch.expirationDate, "dd MMM yyyy", { locale: ptBR })}
                       </TableCell>
                       <TableCell className="text-center">
                         <span className={`
@@ -600,7 +579,7 @@ const ControlTable = () => {
                       <p className="text-xs text-muted-foreground">Validade</p>
                       <p className="text-sm font-semibold flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                        {format(new Date(batch.expirationDate), "dd/MM/yyyy")}
+                        {formatDate(batch.expirationDate, "dd/MM/yyyy")}
                       </p>
                     </div>
                     <div className="space-y-1">
@@ -626,7 +605,7 @@ const ControlTable = () => {
                   {batch.lastReturnDate && (
                     <div className="mt-3 pt-3 border-t border-border flex items-center gap-2 text-xs text-blue-600 bg-blue-50/50 -mx-4 px-4 py-2 mb-[-1rem]">
                       <RotateCcw className="w-3.5 h-3.5" />
-                      Retornou em {format(new Date(batch.lastReturnDate), "dd/MM/yyyy")}
+                      Retornou em {formatDate(batch.lastReturnDate, "dd/MM/yyyy")}
                     </div>
                   )}
                 </CardContent>
@@ -637,7 +616,7 @@ const ControlTable = () => {
 
         {/* Pagination info */}
         <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <p>Mostrando {filteredBatches.length} lotes</p>
+          <p>Mostrando {filteredBatches.length} de {batches.length} lotes</p>
         </div>
       </div >
       <WithdrawModal

@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 
 interface BarcodeScannerProps {
     onScanSuccess: (decodedText: string) => void;
-    onScanFailure?: (error: any) => void;
+    onScanFailure?: (message: string) => void;
     onClose: () => void;
 }
 
@@ -23,7 +23,7 @@ const SCANNER_CONFIG = (viewfinderWidth: number, viewfinderHeight: number) => {
 };
 const SCANNER_STATE_SCANNING = 2;
 
-function useBarcodeScanner(onScanSuccess: (code: string) => void, onScanFailure?: (error: any) => void) {
+function useBarcodeScanner(onScanSuccess: (code: string) => void, onScanFailure?: (message: string) => void) {
     const [error, setError] = useState<string | null>(null);
     const [isProcessing, setIsProcessing] = useState(false);
 

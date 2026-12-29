@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException, Inject } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { Withdrawal } from '../entities/withdrawal.entity';
+import { UserOrmEntity } from '../../../infrastructure/auth/persistence/user.orm-entity';
 import { Batch } from '../../products/entities/batch.entity';
 import { IWithdrawalRepository } from '../../../domain/repositories/IWithdrawalRepository';
 import { CreateWithdrawalDto } from '../dto/create-withdrawal.dto';
@@ -54,8 +55,8 @@ export class WithdrawalsService {
             const withdrawal = await manager.save(Withdrawal, manager.create(Withdrawal, {
                 batchId: batch.id,
                 withdrawnQuantity: dto.withdrawnQuantity,
-                withdrawnDate: new Date(dto.withdrawnDate),
-                withdrawnBy: dto.withdrawnBy,
+                withdrawnDate: dto.withdrawnDate,
+                withdrawnBy: await this.userName(manager, scope),
                 reason: dto.reason,
                 status: 'withdrawn',
                 tenantId: batch.tenantId,
@@ -82,11 +83,11 @@ export class WithdrawalsService {
         const query = this.withdrawalRepository.createQueryBuilder('withdrawal')
             .leftJoinAndSelect('withdrawal.batch', 'batch')
             .leftJoinAndSelect('batch.product', 'product')
-            // TRAVA OBRIGATÓRIA: filtro por tenant
+            // Filtro por tenant
             .where('withdrawal.tenantId = :tenantId', { tenantId })
             .orderBy('withdrawal.withdrawnDate', 'DESC');
 
-        // TRAVA: filtro por store se aplicável
+        // Filtro por store se aplicável
         if (storeId) {
             query.andWhere('withdrawal.storeId = :storeId', { storeId });
         }
@@ -102,7 +103,11 @@ export class WithdrawalsService {
             });
         }
 
-        query.skip(skip).take(limit);
+        query
+            .orderBy('withdrawal.withdrawnDate', 'DESC')
+            .addOrderBy('withdrawal.id', 'ASC')
+            .skip(skip)
+            .take(limit);
 
         const [withdrawals, total] = await query.getManyAndCount();
 
@@ -149,9 +154,9 @@ export class WithdrawalsService {
             batch.quantity += dto.returnedQuantity;
             await manager.save(Batch, batch);
 
-            withdrawal.returnedDate = new Date(dto.returnedDate);
+            withdrawal.returnedDate = dto.returnedDate;
             withdrawal.returnedQuantity = dto.returnedQuantity;
-            withdrawal.returnedBy = dto.returnedBy;
+            withdrawal.returnedBy = await this.userName(manager, scope);
             withdrawal.returnReason = dto.returnReason;
             withdrawal.status = 'returned';
 
@@ -173,6 +178,15 @@ export class WithdrawalsService {
             tenantId: scope.tenantId,
             ...(scope.storeId ? { storeId: scope.storeId } : {}),
         };
+    }
+
+    /** Quem fez vem do login, não do que a tela envia. */
+    private async userName(manager: EntityManager, scope: TenantScope): Promise<string> {
+        const user = await manager.findOneBy(UserOrmEntity, { id: scope.userId, tenantId: scope.tenantId, active: true });
+        if (!user) {
+            throw new ForbiddenException('Usuário não encontrado ou inativo');
+        }
+        return user.name;
     }
 
     private async lockBatch(manager: EntityManager, scope: TenantScope, batchId: string): Promise<Batch> {
@@ -214,10 +228,10 @@ export class WithdrawalsService {
         const query = this.withdrawalRepository.createQueryBuilder('withdrawal')
             .leftJoinAndSelect('withdrawal.batch', 'batch')
             .leftJoinAndSelect('batch.product', 'product')
-            // TRAVA: filtro por tenant
+            // Filtro por tenant
             .where('withdrawal.tenantId = :tenantId', { tenantId });
 
-        // TRAVA: filtro por store se aplicável
+        // Filtro por store se aplicável
         if (storeId) {
             query.andWhere('withdrawal.storeId = :storeId', { storeId });
         }

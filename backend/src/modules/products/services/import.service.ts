@@ -1,19 +1,26 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import * as XLSX from 'xlsx';
+import { StockCurve } from '../dto/product.dto';
 import { Product } from '../entities/product.entity';
+
+const MAX_ROWS = 200;
 
 interface ImportResult {
     success: boolean;
     imported: number;
     errors: string[];
-    details: Array<{
-        row: number;
-        ean: string;
-        error?: string;
-    }>;
 }
+
+type Row = Record<string, unknown>;
+
+/** Nomes de coluna aceitos na planilha */
+const COLUMNS = {
+    ean: ['Código Barras', 'Codigo Barras', 'EAN', 'ean'],
+    description: ['Descrição', 'Descricao', 'description'],
+    averageCost: ['Custo Médio Unit.', 'Custo Médio Unitário', 'Custo', 'averageCost'],
+    stockCurve: ['curva', 'Curva', 'Curva de estoque', 'stockCurve'],
+};
 
 @Injectable()
 export class ImportService {
@@ -21,164 +28,79 @@ export class ImportService {
 
     constructor(
         @InjectRepository(Product)
-        private productRepository: Repository<Product>,
+        private readonly productRepository: Repository<Product>,
     ) { }
 
-    async importBatch(data: any[]): Promise<ImportResult> {
-        this.logger.log(`Processing batch of ${data.length} items`);
-        const result: ImportResult = {
-            success: true,
-            imported: 0,
-            errors: [],
-            details: [],
-        };
+    /**
+     * Cria ou atualiza produtos pelo EAN. Uma linha com erro não impede as outras.
+     */
+    async importRows(tenantId: string, rows: Row[]): Promise<ImportResult> {
+        if (rows.length === 0 || rows.length > MAX_ROWS) {
+            throw new BadRequestException(`Envie de 1 a ${MAX_ROWS} linhas por vez`);
+        }
 
-        for (let i = 0; i < data.length; i++) {
-            const row = data[i];
-            const rowNumber = i + 1; // Relativo ao lote
+        const result: ImportResult = { success: true, imported: 0, errors: [] };
 
-            await this.processRow(row, rowNumber, result);
+        for (const [index, row] of rows.entries()) {
+            const line = index + 1;
+            const ean = this.parseEan(this.pick(row, COLUMNS.ean));
+            const description = String(this.pick(row, COLUMNS.description) ?? '').trim();
+
+            if (!ean && !description) continue; // linha vazia
+
+            const averageCost = this.parseCost(this.pick(row, COLUMNS.averageCost));
+
+            if (!ean || !description || description.length > 255) {
+                result.errors.push(`Linha ${line}: EAN ou descrição inválidos`);
+                continue;
+            }
+            if (averageCost === null) {
+                result.errors.push(`Linha ${line}: custo inválido`);
+                continue;
+            }
+
+            try {
+                const existing = await this.productRepository.findOne({ where: { tenantId, ean }, withDeleted: true });
+                await this.productRepository.save({
+                    ...(existing ?? { tenantId, ean }),
+                    description,
+                    averageCost,
+                    stockCurve: this.parseCurve(this.pick(row, COLUMNS.stockCurve)),
+                    deletedAt: null,
+                } as unknown as Product);
+                result.imported++;
+            } catch (error) {
+                this.logger.error(`Falha ao importar a linha ${line}`, error instanceof Error ? error.stack : undefined);
+                result.errors.push(`Linha ${line}: não foi possível salvar`);
+            }
         }
 
         result.success = result.errors.length === 0;
         return result;
     }
 
-    async importFromExcel(file: { buffer: Buffer; originalname: string; mimetype: string; size: number }): Promise<ImportResult> {
-        this.logger.log('Starting import from Excel');
-        const result: ImportResult = {
-            success: true,
-            imported: 0,
-            errors: [],
-            details: [],
-        };
-
-        try {
-            // Ler arquivo Excel
-            this.logger.log('Reading workbook...');
-            const workbook = XLSX.read(file.buffer, { type: 'buffer' });
-            const sheetName = workbook.SheetNames[0];
-
-            if (!sheetName) {
-                this.logger.error('Workbook has no sheets');
-                throw new Error('Planilha vazia ou sem abas');
-            }
-
-            this.logger.log(`Reading sheet: ${sheetName}`);
-            const worksheet = workbook.Sheets[sheetName];
-
-            if (!worksheet) {
-                this.logger.error('Could not read worksheet');
-                throw new Error('Não foi possível ler a planilha');
-            }
-
-            // Converter para JSON
-            const data = XLSX.utils.sheet_to_json(worksheet);
-            this.logger.log(`Parsed ${data.length} rows`);
-
-            for (let i = 0; i < data.length; i++) {
-                const row: any = data[i];
-                const rowNumber = i + 2; // +2 porque linha 1 é cabeçalho
-                await this.processRow(row, rowNumber, result);
-            }
-
-            result.success = result.errors.length === 0;
-            this.logger.log(`Import finished. Imported: ${result.imported}, Errors: ${result.errors.length}`);
-            return result;
-
-        } catch (error) {
-            this.logger.error('Import failed critically', error instanceof Error ? error.stack : error);
-            throw error;
-        }
+    private pick(row: Row, names: string[]): unknown {
+        return names.map((name) => row[name]).find((value) => value !== undefined && value !== null && value !== '');
     }
 
-    private async processRow(row: any, rowNumber: number, result: ImportResult) {
-        try {
-            // Validar campos obrigatórios
-            const ean = this.normalizeEAN(row['Código Barras'] || row['EAN'] || row['ean'] || row['Codigo Barras']);
-            const description = row['Descrição'] || row['Descricao'] || row['description'];
-            const averageCost = this.parseNumber(row['Custo Médio Unit.'] || row['Custo Médio Unitário'] || row['Custo'] || row['averageCost']);
-            const stockCurve = this.normalizeStockCurve(row['curva'] || row['Curva'] || row['Curva de estoque'] || row['stockCurve']);
-
-            if (!ean || !description || averageCost === null || !stockCurve) {
-                // Silently skip completely empty rows
-                if (!ean && !description) return;
-
-                this.logger.warn(`Missing required fields at row ${rowNumber}: ${JSON.stringify({ ean, description, averageCost, stockCurve })}`);
-                result.errors.push(`Linha ${rowNumber}: Campos obrigatórios faltando (EAN ou Descrição)`);
-                result.details.push({
-                    row: rowNumber,
-                    ean: ean || 'N/A',
-                    error: 'Campos obrigatórios faltando',
-                });
-                return;
-            }
-
-            // Verificar se já existe
-            let product = await this.productRepository.findOne({ where: { ean } });
-
-            if (product) {
-                // Atualizar
-                product.description = description;
-                product.averageCost = averageCost;
-                product.stockCurve = stockCurve;
-            } else {
-                // Criar novo
-                product = this.productRepository.create({
-                    ean,
-                    description,
-                    averageCost,
-                    stockCurve,
-                });
-            }
-
-            await this.productRepository.save(product);
-            result.imported++;
-            result.details.push({
-                row: rowNumber,
-                ean,
-            });
-
-        } catch (rowError) {
-            this.logger.error(`Error processing row ${rowNumber}`, rowError instanceof Error ? rowError.stack : rowError);
-            result.errors.push(`Linha ${rowNumber}: ${rowError instanceof Error ? rowError.message : 'Erro desconhecido'}`);
-            result.details.push({
-                row: rowNumber,
-                ean: 'N/A',
-                error: rowError instanceof Error ? rowError.message : 'Erro desconhecido',
-            });
-        }
+    private parseEan(value: unknown): string | null {
+        const digits = String(value ?? '').replace(/\D/g, '');
+        return digits.length >= 8 && digits.length <= 13 ? digits : null;
     }
 
-    private normalizeEAN(value: any): string | null {
-        if (!value) return null;
-        const ean = String(value).trim().replace(/[^0-9]/g, '');
-        return ean.length > 0 ? ean : null;
+    /** Custo vazio vira zero; texto que não é número é erro. Aceita "1.234,56". */
+    private parseCost(value: unknown): number | null {
+        if (value === undefined) return 0;
+        if (typeof value === 'number') return value >= 0 ? value : null;
+
+        const text = String(value).trim();
+        const cost = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text);
+        return Number.isFinite(cost) && cost >= 0 ? cost : null;
     }
 
-    private parseNumber(value: any): number | null {
-        if (value === undefined || value === null || value === '') return 0; // Default zero para custo se vazio mas coluna presente
-
-        if (typeof value === 'number') return value;
-
-        const num = parseFloat(String(value).replace(',', '.'));
-        return isNaN(num) ? null : num;
-    }
-
-    /**
-     * Normalizes stock curve to A, B, or C.
-     * 
-     * DOMAIN RULE: If no curve is provided or an invalid value is given,
-     * defaults to 'C' (lowest priority). This is standard pharmacy practice
-     * where products without explicit curve classification are treated as
-     * low-turnover items until proper classification is performed.
-     */
-    private normalizeStockCurve(value: any): 'A' | 'B' | 'C' | null {
-        if (!value) return 'C'; // Domain rule: Default to curve C
-
-        const curve = String(value).trim().toUpperCase();
-        if (curve === 'A' || curve === 'B' || curve === 'C') return curve;
-
-        return 'C'; // Domain rule: Invalid values fallback to curve C
+    /** Sem classificação, o produto entra na curva C, a de menor giro. */
+    private parseCurve(value: unknown): StockCurve {
+        const curve = String(value ?? '').trim().toUpperCase();
+        return curve === 'A' || curve === 'B' ? curve : 'C';
     }
 }

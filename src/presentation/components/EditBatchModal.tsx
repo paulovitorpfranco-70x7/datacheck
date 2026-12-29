@@ -44,7 +44,7 @@ export default function EditBatchModal({ open, onClose, batch, onConfirm }: Edit
     useEffect(() => {
         if (batch) {
             setQuantity(batch.quantity.toString());
-            setExpirationDate(format(new Date(batch.expirationDate), 'yyyy-MM-dd'));
+            setExpirationDate(batch.expirationDate.slice(0, 10));
             setBatchNumber(batch.batchNumber || '');
         }
     }, [batch]);

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -41,15 +41,15 @@ import {
     Trash,
     ArrowRightLeft
 } from 'lucide-react';
-import { statusLabels, statusColors, rowColors } from '@/lib/data';
+import { statusLabels, statusColors, rowColors } from '../shared/batchStatusStyle';
 import AppLayout from '../components/layout/AppLayout';
 import WithdrawModal from '../components/WithdrawModal';
 import EditBatchModal from '../components/EditBatchModal';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from '../hooks/use-toast';
-import { FetchHttpClient } from '@/infrastructure/http/FetchHttpClient';
-import { AuthenticatedHttpClient } from '@/infrastructure/http/AuthenticatedHttpClient';
+import { api } from '@/infrastructure/http/api';
+import { fetchAllPages } from '@/infrastructure/http/fetchAllPages';
 
 type StatusType = 'safe' | 'warning' | 'danger' | 'expired';
 type FilterStatus = 'all' | StatusType;
@@ -81,12 +81,6 @@ const statusFilters: { value: FilterStatus; label: string; color?: string }[] = 
     { value: 'expired', label: 'Pretos', color: 'bg-status-expired' },
 ];
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-const httpClient = new AuthenticatedHttpClient(
-    new FetchHttpClient(API_BASE_URL),
-    () => localStorage.getItem('datacheck_token')
-);
-
 const OtherBranchesTable = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState<FilterStatus>('all');
@@ -99,18 +93,10 @@ const OtherBranchesTable = () => {
     const [isDeleting, setIsDeleting] = useState(false);
 
     // Buscar lotes externos do backend
-    const fetchBatches = async () => {
+    const fetchBatches = useCallback(async () => {
         setIsLoading(true);
         try {
-            const url = activeFilter === 'all'
-                ? '/batches?isExternal=true'
-                : `/batches?isExternal=true&status=${activeFilter}`;
-
-            const response = await httpClient.request<{ data: BatchWithProduct[] }>({
-                method: 'GET',
-                url
-            });
-            setBatches(response.data.data || []);
+            setBatches(await fetchAllPages<BatchWithProduct>(api, '/batches', { isExternal: 'true' }));
         } catch (error) {
             console.error('Erro ao buscar lotes externos:', error);
             setBatches([]);
@@ -122,7 +108,7 @@ const OtherBranchesTable = () => {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, []);
 
     const handleWithdraw = (batch: BatchWithProduct) => {
         setSelectedBatch(batch);
@@ -134,15 +120,12 @@ const OtherBranchesTable = () => {
         setIsEditModalOpen(true);
     };
 
-    const handleConfirmWithdraw = async (data: any) => {
+    const handleConfirmWithdraw = async (data: unknown) => {
         try {
-            await httpClient.request({
+            await api.request({
                 method: 'POST',
                 url: '/withdrawals',
-                body: {
-                    ...data,
-                    withdrawnBy: 'Usuário Filial',
-                },
+                body: data,
             });
             toast({ title: 'Produto retirado com sucesso' });
             fetchBatches();
@@ -152,9 +135,9 @@ const OtherBranchesTable = () => {
         }
     };
 
-    const handleConfirmEdit = async (data: any) => {
+    const handleConfirmEdit = async (data: { batchId: string; quantity: number; expirationDate: string }) => {
         try {
-            await httpClient.request({
+            await api.request({
                 method: 'PATCH',
                 url: `/batches/${data.batchId}`,
                 body: data,
@@ -177,7 +160,7 @@ const OtherBranchesTable = () => {
 
         setIsDeleting(true);
         try {
-            await httpClient.request({
+            await api.request({
                 method: 'DELETE',
                 url: `/batches/${selectedBatch.id}`,
             });
@@ -203,15 +186,16 @@ const OtherBranchesTable = () => {
 
     useEffect(() => {
         fetchBatches();
-    }, [activeFilter]);
+    }, [fetchBatches]);
 
     const filteredBatches = useMemo(() => {
-        if (!searchQuery) return batches;
-        return batches.filter((batch) =>
-            batch.product.ean.includes(searchQuery) ||
-            batch.product.description.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-    }, [searchQuery, batches]);
+    const search = searchQuery.trim().toLowerCase();
+
+    return batches.filter(({ status, product }) =>
+      (activeFilter === 'all' || status === activeFilter) &&
+      (product.ean.includes(search) || product.description.toLowerCase().includes(search))
+    );
+  }, [activeFilter, searchQuery, batches]);
 
     return (
         <AppLayout title="A vencer de outras Filiais">

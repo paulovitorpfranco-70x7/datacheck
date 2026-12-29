@@ -1,0 +1,22 @@
+{
+    "version": 2,
+    "framework": "vite",
+    "installCommand": "npm install --include=dev && cd api && npm install && cd .. && rm -rf backend/node_modules && ln -s ../api/node_modules backend/node_modules",
+    "buildCommand": "npx vite build",
+    "outputDirectory": "dist",
+    "functions": {
+        "api/**/*.ts": {
+            "includeFiles": "api/node_modules/**"
+        }
+    },
+    "rewrites": [
+        {
+            "source": "/api/:path*",
+            "destination": "/api/index.ts"
+        },
+        {
+            "source": "/(.*)",
+            "destination": "/index.html"
+        }
+    ]
+}

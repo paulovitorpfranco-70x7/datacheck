@@ -1,0 +1,77 @@
+import { inDays, TestApp } from '../helpers/test-app';
+
+describe('Lotes e produtos', () => {
+    let t: TestApp;
+
+    beforeAll(async () => {
+        t = await TestApp.start();
+    });
+
+    afterAll(() => t?.stop());
+
+    it('cadastra um lote pelo EAN', async () => {
+        const { body } = await t.as('employeeA1').post('/batches', {
+            ean: t.ean,
+            quantity: 12,
+            expirationDate: '2030-12-31',
+            batchNumber: 'L-1',
+        }).expect(201);
+
+        expect(body.data).toMatchObject({ quantity: 12, batchNumber: 'L-1' });
+        expect(body.data.product.ean).toBe(t.ean);
+    });
+
+    it('recusa EAN desconhecido e dados inválidos', async () => {
+        const client = t.as('employeeA1');
+        await client.post('/batches', { ean: '000', quantity: 1, expirationDate: '2030-12-31' }).expect(404);
+        await client.post('/batches', { ean: t.ean, quantity: -1, expirationDate: '2030-12-31' }).expect(400);
+        await client.post('/batches', { ean: t.ean, quantity: 1, expirationDate: 'amanhã' }).expect(400);
+        await client.get('/batches/nao-e-um-id').expect(400);
+    });
+
+    it('filtra por faixa de validade e pagina', async () => {
+        await t.createBatch('managerB1', { expirationDate: inDays(-10) });
+        await t.createBatch('managerB1', { expirationDate: inDays(10) });
+        await t.createBatch('managerB1', { expirationDate: inDays(60) });
+        await t.createBatch('managerB1', { expirationDate: inDays(200) });
+        const client = t.as('managerB1');
+
+        for (const status of ['expired', 'danger', 'warning', 'safe']) {
+            const { body } = await client.get(`/batches?status=${status}`).expect(200);
+            expect(body.data.map((batch: any) => batch.status)).toEqual([status]);
+        }
+
+        const { body: stats } = await client.get('/batches/stats').expect(200);
+        expect(stats).toEqual({ total: 4, byStatus: { expired: 1, danger: 1, warning: 1, safe: 1 } });
+
+        const { body: page } = await client.get('/batches?limit=3&page=2').expect(200);
+        expect(page.data).toHaveLength(1);
+        expect(page.meta).toEqual({ total: 4, page: 2, limit: 3, totalPages: 2 });
+
+        const { body: urgent } = await client.get('/batches/urgent').expect(200);
+        expect(urgent.total).toBe(2);
+    });
+
+    it('os painéis respondem com dados', async () => {
+        const client = t.as('managerB1');
+        const curve = await client.get('/batches/stats-by-curve').expect(200);
+        expect(curve.body).toEqual({ total: 4, byCurve: { A: 4, B: 0, C: 0 } });
+
+        const ranking = await client.get('/batches/staff-ranking').expect(200);
+        expect(ranking.body.data).toEqual([
+            { rank: 1, userId: t.users.managerB1, name: 'managerB1', batchesCreated: 4 },
+        ]);
+
+        const trend = await client.get('/batches/trend').expect(200);
+        expect(trend.body.data).toHaveLength(1);
+    });
+
+    it('cadastra produto e recusa EAN repetido', async () => {
+        const product = { ean: '2000000000022', description: 'Paracetamol 750mg 20 comprimidos' };
+        await t.as('managerA1').post('/products', product).expect(201);
+        await t.as('managerA1').post('/products', product).expect(400);
+
+        const { body } = await t.as('employeeA1').get(`/products/${product.ean}`).expect(200);
+        expect(body.found).toBe(true);
+    });
+});

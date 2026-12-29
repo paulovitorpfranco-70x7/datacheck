@@ -1,0 +1,363 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 228 33% 97%;
+    --foreground: 0 0% 10%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 10%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 10%;
+
+    --primary: 147 56% 58%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 228 20% 92%;
+    --secondary-foreground: 0 0% 10%;
+
+    --muted: 228 20% 94%;
+    --muted-foreground: 220 10% 46%;
+
+    --accent: 228 20% 92%;
+    --accent-foreground: 0 0% 10%;
+
+    --destructive: 0 76% 61%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 228 20% 90%;
+    --input: 228 20% 90%;
+    --ring: 147 56% 58%;
+
+    --radius: 0.75rem;
+
+    /* Status Colors */
+    --status-safe: 147 56% 58%;
+    --status-safe-bg: 147 56% 95%;
+    --status-warning: 44 92% 63%;
+    --status-warning-bg: 44 92% 95%;
+    --status-danger: 0 76% 61%;
+    --status-danger-bg: 0 76% 95%;
+    --status-expired: 0 0% 12%;
+    --status-expired-bg: 0 0% 90%;
+
+    /* Sidebar */
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 0 0% 10%;
+    --sidebar-primary: 147 56% 58%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 228 20% 96%;
+    --sidebar-accent-foreground: 0 0% 10%;
+    --sidebar-border: 228 20% 92%;
+    --sidebar-ring: 147 56% 58%;
+
+    /* Chart colors */
+    --chart-safe: 147 56% 58%;
+    --chart-warning: 44 92% 63%;
+    --chart-danger: 0 76% 61%;
+    --chart-expired: 0 0% 12%;
+
+    /* Curve ABC colors (separadas de status para evitar conflito semântico) */
+    --curve-a: 210 80% 55%;
+    /* Azul - Alta rotatividade */
+    --curve-b: 280 65% 55%;
+    /* Roxo - Média rotatividade */
+    --curve-c: 220 15% 50%;
+    /* Cinza - Baixa rotatividade */
+    /* Premium Shadows (Corporate Lively) */
+    --shadow-xs: 0 1px 2px hsl(220 10% 10% / 0.05);
+    --shadow-sm: 0 1px 3px hsl(220 10% 10% / 0.1), 0 1px 2px hsl(220 10% 10% / 0.06);
+    --shadow-md: 0 4px 6px -1px hsl(220 10% 10% / 0.1), 0 2px 4px -1px hsl(220 10% 10% / 0.06);
+    --shadow-lg: 0 10px 15px -3px hsl(220 10% 10% / 0.1), 0 4px 6px -2px hsl(220 10% 10% / 0.05);
+    --shadow-xl: 0 20px 25px -5px hsl(220 10% 10% / 0.1), 0 10px 10px -5px hsl(220 10% 10% / 0.04);
+
+    /* Lively Gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(147 56% 58%) 0%, hsl(147 56% 45%) 100%);
+    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(228 33% 97%) 100%);
+
+    /* Glow Effects */
+    --glow-primary: 0 0 20px hsl(147 56% 58% / 0.3);
+    --glow-danger: 0 0 15px hsl(0 76% 61% / 0.3);
+  }
+
+  .dark {
+    --background: 224 71% 4%;
+    --foreground: 213 31% 91%;
+
+    --card: 224 71% 4%;
+    --card-foreground: 213 31% 91%;
+
+    --popover: 224 71% 4%;
+    --popover-foreground: 215 20.2% 65.1%;
+
+    --primary: 147 56% 58%;
+    --primary-foreground: 144.9 80.4% 10%;
+
+    --secondary: 220 14.3% 95.9%;
+    --secondary-foreground: 220.9 39.3% 11%;
+
+    --muted: 220 14.3% 95.9%;
+    --muted-foreground: 220 8.9% 46.1%;
+
+    --accent: 220 14.3% 95.9%;
+    --accent-foreground: 220.9 39.3% 11%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 20% 98%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 147 56% 58%;
+
+    /* Dark Mode specific overrides */
+    --gradient-surface: linear-gradient(180deg, hsl(224 71% 5%) 0%, hsl(224 71% 4%) 100%);
+    --shadow-xs: 0 1px 2px hsl(0 0% 0% / 0.3);
+    --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.3);
+    --shadow-md: 0 4px 6px -1px hsl(0 0% 0% / 0.4);
+    --shadow-lg: 0 10px 15px -3px hsl(0 0% 0% / 0.4);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Typography Scale - Padronizado */
+  h1 {
+    @apply text-2xl font-bold tracking-tight;
+  }
+
+  h2 {
+    @apply text-xl font-semibold tracking-tight;
+  }
+
+  h3 {
+    @apply text-lg font-semibold;
+  }
+
+  h4 {
+    @apply text-base font-medium;
+  }
+
+  /* Table Typography */
+  table {
+    @apply text-sm;
+  }
+
+  th {
+    @apply text-xs font-semibold uppercase tracking-wide;
+  }
+
+  td {
+    @apply text-sm;
+  }
+
+  /* Card Typography */
+  .card-title {
+    @apply text-base font-semibold;
+  }
+
+  .card-description {
+    @apply text-sm text-muted-foreground;
+  }
+
+  /* KPI Card Values */
+  .kpi-value {
+    @apply text-2xl font-bold;
+  }
+
+  .kpi-label {
+    @apply text-xs text-muted-foreground;
+  }
+}
+
+@layer utilities {
+
+  /* Status row backgrounds */
+  .row-safe {
+    background-color: hsl(var(--status-safe-bg));
+  }
+
+  .row-safe:hover {
+    background-color: hsl(147 56% 92%);
+  }
+
+  .row-warning {
+    background-color: hsl(var(--status-warning-bg));
+  }
+
+  .row-warning:hover {
+    background-color: hsl(44 92% 92%);
+  }
+
+  .row-danger {
+    background-color: hsl(var(--status-danger-bg));
+  }
+
+  .row-danger:hover {
+    background-color: hsl(0 76% 92%);
+  }
+
+  .row-expired {
+    background-color: hsl(var(--status-expired-bg));
+  }
+
+  .row-expired:hover {
+    background-color: hsl(0 0% 85%);
+  }
+
+  /* Status badges */
+  .badge-safe {
+    @apply bg-[hsl(var(--status-safe))] text-white;
+  }
+
+  .badge-warning {
+    @apply bg-[hsl(var(--status-warning))] text-foreground;
+  }
+
+  .badge-danger {
+    @apply bg-[hsl(var(--status-danger))] text-white;
+  }
+
+  .badge-expired {
+    @apply bg-[hsl(var(--status-expired))] text-white;
+  }
+
+  /* Animations */
+  /* Premium Micro-interactions */
+  .hover-lift {
+    @apply transition-all duration-300 ease-out;
+  }
+
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .hover-glow {
+    @apply transition-all duration-300;
+  }
+
+  .hover-glow:hover {
+    box-shadow: var(--glow-primary);
+  }
+
+  /* Refined Animations (Moderate) */
+  .animate-fade-up {
+    animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .animate-scale-in {
+    animation: scaleIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  }
+
+  .animate-shimmer {
+    animation: shimmer 2s linear infinite;
+    background: linear-gradient(90deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.2) 50%,
+        rgba(255, 255, 255, 0) 100%);
+    background-size: 200% 100%;
+  }
+
+  .stagger-1 {
+    animation-delay: 0.05s;
+  }
+
+  .stagger-2 {
+    animation-delay: 0.1s;
+  }
+
+  .stagger-3 {
+    animation-delay: 0.15s;
+  }
+
+  .stagger-4 {
+    animation-delay: 0.2s;
+  }
+
+  /* Safe Area Utilities */
+  .safe-area-pb {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Custom scrollbar optimized */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.2);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.4);
+}

@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { Between, LessThan, MoreThan, QueryFailedError, FindOptionsWhere } from 'typeorm';
+import { Between, LessThan, LessThanOrEqual, MoreThan, QueryFailedError, FindOptionsWhere } from 'typeorm';
 import { Batch } from '../entities/batch.entity';
 import { IBatchRepository } from '../../../domain/repositories/IBatchRepository';
 import { IProductRepository } from '../../../domain/repositories/IProductRepository';
@@ -180,15 +180,17 @@ export class BatchService {
             baseWhere.createdByUserId = userId;
         }
 
-        const [total, expired, danger, warning] = await Promise.all([
+        const [total, expired, danger, warning, valueAtRisk] = await Promise.all([
             this.batchRepository.count({ where: baseWhere }),
             this.batchRepository.count({ where: { ...baseWhere, expirationDate: LessThan(now) } }),
             this.batchRepository.count({ where: { ...baseWhere, expirationDate: Between(now, in30Days) } }),
             this.batchRepository.count({ where: { ...baseWhere, expirationDate: Between(addDays(now, 31), in90Days) } }),
+            this.sumCostUntil(baseWhere, in90Days),
         ]);
 
         return {
             total,
+            valueAtRisk,
             byStatus: {
                 expired,
                 danger,
@@ -196,6 +198,18 @@ export class BatchService {
                 safe: total - expired - danger - warning,
             },
         };
+    }
+
+    /** Custo dos lotes já vencidos ou que vencem até a data: quantidade vezes custo médio. */
+    private async sumCostUntil(where: FindOptionsWhere<Batch>, limitDate: string): Promise<number> {
+        const row = await this.batchRepository
+            .createQueryBuilder('batch')
+            .innerJoin('batch.product', 'product')
+            .select('SUM(batch.quantity * product.averageCost)', 'cost')
+            .where({ ...where, expirationDate: LessThanOrEqual(limitDate) })
+            .getRawOne<{ cost: string | null }>();
+
+        return Number(row?.cost ?? 0);
     }
 
     async getStatsByCurve(

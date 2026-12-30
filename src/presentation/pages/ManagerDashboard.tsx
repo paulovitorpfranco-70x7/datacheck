@@ -1,26 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import { Badge } from '@/shared/ui/badge';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
 import {
   TrendingUp,
-  TrendingDown,
   Package,
   DollarSign,
   Users,
   Trophy,
-  Calendar,
   AlertCircle,
   Filter,
-  ArrowRight,
-  ShieldCheck,
-  Activity
 } from 'lucide-react';
 import {
   LineChart,
@@ -33,8 +20,6 @@ import {
   BarChart,
   Bar,
   Cell,
-  AreaChart,
-  Area
 } from 'recharts';
 import AppLayout from '../components/layout/AppLayout';
 import { useCountUp, useCountUpCurrency } from '../hooks/useCountUp';
@@ -42,9 +27,8 @@ import InfoTooltip from '../components/InfoTooltip';
 import { api } from '@/infrastructure/http/api';
 
 const ManagerDashboard = () => {
-  const [curveFilter, setCurveFilter] = useState<'all' | 'A' | 'B' | 'C'>('all');
   const [curveStats, setCurveStats] = useState({ total: 0, byCurve: { A: 0, B: 0, C: 0 } });
-  const [batchStats, setBatchStats] = useState({ total: 0, byStatus: { safe: 0, warning: 0, danger: 0, expired: 0 } });
+  const [batchStats, setBatchStats] = useState({ total: 0, valueAtRisk: 0, byStatus: { safe: 0, warning: 0, danger: 0, expired: 0 } });
   const [trendData, setTrendData] = useState<{ month: string; vencimentos: number }[]>([]);
   const [staffRanking, setStaffRanking] = useState<{ rank: number; userId: string; name: string; batchesCreated: number }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -57,7 +41,7 @@ const ManagerDashboard = () => {
         // Buscar todas as estatísticas em paralelo
         const [curveRes, batchesRes, rankingRes, trendRes] = await Promise.all([
           api.request<{ total: number; byCurve: { A: number; B: number; C: number } }>({ method: 'GET', url: '/batches/stats-by-curve' }),
-          api.request<{ total: number; byStatus: { safe: number; warning: number; danger: number; expired: number } }>({ method: 'GET', url: '/batches/stats' }),
+          api.request<{ total: number; valueAtRisk: number; byStatus: { safe: number; warning: number; danger: number; expired: number } }>({ method: 'GET', url: '/batches/stats' }),
           api.request<{ success: boolean; data: { rank: number; userId: string; name: string; batchesCreated: number }[] }>({ method: 'GET', url: '/batches/staff-ranking' }),
           api.request<{ success: boolean; data: { month: string; vencimentos: number }[] }>({ method: 'GET', url: '/batches/trend' }),
         ]);
@@ -75,6 +59,7 @@ const ManagerDashboard = () => {
         });
         setBatchStats({
           total: batchesData?.total ?? 0,
+          valueAtRisk: batchesData?.valueAtRisk ?? 0,
           byStatus: {
             safe: batchesData?.byStatus?.safe ?? 0,
             warning: batchesData?.byStatus?.warning ?? 0,
@@ -93,51 +78,42 @@ const ManagerDashboard = () => {
     fetchStats();
   }, []);
 
-  const totalProducts = curveStats?.total ?? 0;
+  const totalBatches = curveStats?.total ?? 0;
 
-  // Perda estimada: produtos em risco (vencidos + próximos de vencer)
   const batchesAtRisk = (batchStats?.byStatus?.expired ?? 0) + (batchStats?.byStatus?.danger ?? 0) + (batchStats?.byStatus?.warning ?? 0);
-  const estimatedLosses = batchesAtRisk * 50; // Estimativa: R$50 por lote em risco
-  const expiredThisMonth = batchStats?.byStatus?.expired ?? 0;
-  const totalBatches = batchStats?.total ?? 0;
+  const expiredBatches = batchStats?.byStatus?.expired ?? 0;
   const topEmployee = staffRanking[0] ?? { name: 'N/A', batchesCreated: 0 };
 
   // Count-up animations (só anima quando não está loading)
-  const animatedTotalProducts = useCountUp({ end: isLoading ? 0 : totalProducts, duration: 1500 });
-  const animatedLosses = useCountUpCurrency(isLoading ? 0 : estimatedLosses, 1500);
-  const animatedExpired = useCountUp({ end: isLoading ? 0 : expiredThisMonth, duration: 1200 });
+  const animatedTotalBatches = useCountUp({ end: isLoading ? 0 : totalBatches, duration: 1500 });
+  const animatedLosses = useCountUpCurrency(isLoading ? 0 : batchStats.valueAtRisk, 1500);
+  const animatedExpired = useCountUp({ end: isLoading ? 0 : expiredBatches, duration: 1200 });
   const animatedBatchesCreated = useCountUp({ end: isLoading ? 0 : topEmployee.batchesCreated, duration: 1200 });
 
   const kpiCards = [
     {
-      title: 'Total de Produtos',
-      value: animatedTotalProducts,
+      title: 'Total de Lotes',
+      value: animatedTotalBatches,
       icon: Package,
       color: 'text-primary',
       bgColor: 'bg-primary/10',
-      trend: '+12%',
-      trendUp: true,
-      tooltip: 'Quantidade total de produtos cadastrados no sistema. Inclui produtos de todas as curvas ABC.',
+      tooltip: 'Lotes com saldo, de todas as curvas ABC.',
     },
     {
-      title: 'Perdas Estimadas',
+      title: 'Valor em Risco',
       value: animatedLosses,
       icon: DollarSign,
       color: 'text-status-danger',
       bgColor: 'bg-status-danger/10',
-      trend: '-8%',
-      trendUp: false,
-      tooltip: `Valor estimado em risco (${batchesAtRisk} lotes vencidos ou próximos de vencer). Aja agora para evitar perdas financeiras.`,
+      tooltip: `Quantidade vezes custo médio dos ${batchesAtRisk} lotes vencidos ou que vencem em até 90 dias.`,
     },
     {
-      title: 'Vencidos no Mês',
+      title: 'Lotes Vencidos',
       value: animatedExpired,
       icon: AlertCircle,
       color: 'text-status-expired',
       bgColor: 'bg-status-expired/10',
-      trend: '+3',
-      trendUp: true,
-      tooltip: 'Quantidade de lotes que venceram no período selecionado. Produtos da Curva A merecem atenção especial.',
+      tooltip: 'Lotes com saldo cuja validade já passou.',
     },
     {
       title: 'Destaque da Equipe',
@@ -146,7 +122,7 @@ const ManagerDashboard = () => {
       icon: Trophy,
       color: 'text-status-warning',
       bgColor: 'bg-status-warning/10',
-      tooltip: 'Colaborador com mais conferências de validade realizadas na semana. Incentiva a equipe a manter o controle em dia.',
+      tooltip: 'Quem mais cadastrou lotes até hoje.',
     },
   ];
 
@@ -161,74 +137,6 @@ const ManagerDashboard = () => {
   return (
     <AppLayout title="Dashboard Gerencial">
       <div className="space-y-6">
-        {/* Filters */}
-        <div className="flex flex-wrap gap-3 animate-fade-up">
-          <Select defaultValue="all" disabled>
-            <SelectTrigger className="w-[180px] bg-card opacity-50 cursor-not-allowed">
-              <SelectValue placeholder="Selecione a loja" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas as lojas</SelectItem>
-              <SelectItem value="1">Loja Centro</SelectItem>
-              <SelectItem value="2">Loja Norte</SelectItem>
-              <SelectItem value="3">Loja Sul</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select defaultValue="all" disabled>
-            <SelectTrigger className="w-[180px] bg-card opacity-50 cursor-not-allowed">
-              <SelectValue placeholder="Funcionário" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              {staffRanking.map(emp => (
-                <SelectItem key={emp.userId} value={emp.userId}>{emp.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select defaultValue="month" disabled>
-            <SelectTrigger className="w-[180px] bg-card opacity-50 cursor-not-allowed">
-              <Calendar className="w-4 h-4 mr-2" />
-              <SelectValue placeholder="Período" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="week">Última semana</SelectItem>
-              <SelectItem value="month">Último mês</SelectItem>
-              <SelectItem value="quarter">Último trimestre</SelectItem>
-              <SelectItem value="year">Último ano</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select value={curveFilter} onValueChange={(v) => setCurveFilter(v as 'all' | 'A' | 'B' | 'C')}>
-            <SelectTrigger className="w-[180px] bg-card">
-              <Filter className="w-4 h-4 mr-2" />
-              <SelectValue placeholder="Curva ABC" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas as Curvas</SelectItem>
-              <SelectItem value="A">
-                <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-status-safe" />
-                  Curva A ({curveStats?.byCurve?.A ?? 0})
-                </span>
-              </SelectItem>
-              <SelectItem value="B">
-                <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-status-warning" />
-                  Curva B ({curveStats?.byCurve?.B ?? 0})
-                </span>
-              </SelectItem>
-              <SelectItem value="C">
-                <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-status-danger" />
-                  Curva C ({curveStats?.byCurve?.C ?? 0})
-                </span>
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
         {/* KPI Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-up stagger-1">
           {isLoading ? (
@@ -254,18 +162,6 @@ const ManagerDashboard = () => {
                     <div className={`p-2.5 rounded-xl ${kpi.bgColor}`}>
                       <kpi.icon className={`w-5 h-5 ${kpi.color}`} />
                     </div>
-                    {kpi.trend && (
-                      <Badge
-                        variant="secondary"
-                        className={`
-                        text-xs font-medium
-                        ${kpi.trendUp ? 'bg-status-safe/10 text-status-safe' : 'bg-status-danger/10 text-status-danger'}
-                      `}
-                      >
-                        {kpi.trendUp ? <TrendingUp className="w-3 h-3 mr-1" /> : <TrendingDown className="w-3 h-3 mr-1" />}
-                        {kpi.trend}
-                      </Badge>
-                    )}
                   </div>
                   <p className="text-2xl font-bold text-foreground">{kpi.value}</p>
                   {kpi.subValue && (
@@ -287,29 +183,21 @@ const ManagerDashboard = () => {
             <CardTitle className="text-lg font-semibold flex items-center gap-2">
               <Filter className="w-5 h-5 text-primary" />
               Lotes por Curva ABC
-              {curveFilter !== 'all' && (
-                <Badge variant="secondary" className="ml-2">
-                  Filtrado: Curva {curveFilter}
-                </Badge>
-              )}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-3 gap-4">
-              <div className={`p-4 rounded-xl text-center transition-all cursor-pointer ${curveFilter === 'A' ? 'ring-2 ring-curve-a' : ''} bg-curve-a/10 hover:bg-curve-a/20`}
-                onClick={() => setCurveFilter(curveFilter === 'A' ? 'all' : 'A')}>
+              <div className="p-4 rounded-xl text-center bg-curve-a/10">
                 <p className="text-3xl font-bold text-curve-a">{curveStats?.byCurve?.A ?? 0}</p>
                 <p className="text-sm font-medium text-foreground mt-1">Curva A</p>
                 <p className="text-xs text-muted-foreground">Alta rotatividade</p>
               </div>
-              <div className={`p-4 rounded-xl text-center transition-all cursor-pointer ${curveFilter === 'B' ? 'ring-2 ring-curve-b' : ''} bg-curve-b/10 hover:bg-curve-b/20`}
-                onClick={() => setCurveFilter(curveFilter === 'B' ? 'all' : 'B')}>
+              <div className="p-4 rounded-xl text-center bg-curve-b/10">
                 <p className="text-3xl font-bold text-curve-b">{curveStats?.byCurve?.B ?? 0}</p>
                 <p className="text-sm font-medium text-foreground mt-1">Curva B</p>
                 <p className="text-xs text-muted-foreground">Média rotatividade</p>
               </div>
-              <div className={`p-4 rounded-xl text-center transition-all cursor-pointer ${curveFilter === 'C' ? 'ring-2 ring-curve-c' : ''} bg-curve-c/10 hover:bg-curve-c/20`}
-                onClick={() => setCurveFilter(curveFilter === 'C' ? 'all' : 'C')}>
+              <div className="p-4 rounded-xl text-center bg-curve-c/10">
                 <p className="text-3xl font-bold text-curve-c">{curveStats?.byCurve?.C ?? 0}</p>
                 <p className="text-sm font-medium text-foreground mt-1">Curva C</p>
                 <p className="text-xs text-muted-foreground">Baixa rotatividade</p>
@@ -342,6 +230,7 @@ const ManagerDashboard = () => {
                     fontSize={12}
                   />
                   <YAxis
+                    allowDecimals={false}
                     stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
                   />
@@ -379,7 +268,7 @@ const ManagerDashboard = () => {
               <ResponsiveContainer width="100%" height={280}>
                 <BarChart data={statusData} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                  <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <XAxis type="number" allowDecimals={false} stroke="hsl(var(--muted-foreground))" fontSize={12} />
                   <YAxis
                     type="category"
                     dataKey="name"
@@ -411,7 +300,7 @@ const ManagerDashboard = () => {
             <CardTitle className="text-lg font-semibold flex items-center gap-2">
               <Users className="w-5 h-5 text-primary" />
               Ranking da Equipe
-              <InfoTooltip content="Funcionários ordenados por produtividade semanal (lotes conferidos). Use para reconhecer desempenho e identificar necessidade de treinamento." />
+              <InfoTooltip content="Pessoas ordenadas pelo total de lotes cadastrados." />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -437,7 +326,6 @@ const ManagerDashboard = () => {
                     </div>
                     <div className="flex-1">
                       <p className="font-medium text-foreground">{employee.name}</p>
-                      <p className="text-sm text-muted-foreground">Colaborador</p>
                     </div>
                     <div className="text-right">
                       <p className="text-xl font-bold text-foreground">{employee.batchesCreated}</p>

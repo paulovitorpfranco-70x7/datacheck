@@ -1,3 +1,4 @@
+import { formatCurrency } from '@/lib/currency';
 import { useEffect, useState } from 'react';
 
 interface UseCountUpOptions {
@@ -56,13 +57,5 @@ export function useCountUp({
  * Variação para valores monetários (R$)
  */
 export function useCountUpCurrency(end: number, duration = 2000): string {
-    const count = useCountUp({ end, duration, start: 0 });
-    return `R$ ${parseInt(count).toLocaleString('pt-BR')}`;
-}
-
-/**
- * Variação para percentuais
- */
-export function useCountUpPercentage(end: number, duration = 2000): string {
-    return useCountUp({ end, duration, suffix: '%', decimals: 1 });
+    return formatCurrency(Number(useCountUp({ end, duration, decimals: 2 })));
 }

@@ -75,7 +75,10 @@ export class DemoHttpClient implements HttpClient {
             const byStatus = { safe: 0, warning: 0, danger: 0, expired: 0 };
             const batches = this.visibleBatches(user).map((batch) => this.describe(batch));
             batches.forEach(({ status }) => { byStatus[status]++; });
-            return { total: batches.length, byStatus };
+            const valueAtRisk = batches
+                .filter(({ status }) => status !== 'safe')
+                .reduce((sum, { quantity, product }) => sum + quantity * product.averageCost, 0);
+            return { total: batches.length, valueAtRisk, byStatus };
         }],
         ['GET', /^\/batches\/stats-by-curve$/, ({ user }) => {
             const byCurve = { A: 0, B: 0, C: 0 };

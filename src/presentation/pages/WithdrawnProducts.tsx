@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Badge } from '@/shared/ui/badge';
+import { formatCurrency } from '@/lib/currency';
 import { Button } from '@/shared/ui/button';
 import {
     Table,
@@ -93,8 +94,8 @@ const reasonLabels: Record<string, string> = {
 };
 
 const statusColors: Record<string, string> = {
-    withdrawn: 'bg-status-danger text-status-danger border-status-danger',
-    returned: 'bg-status-safe text-status-safe border-status-safe',
+    withdrawn: 'bg-status-danger/10 text-status-danger border-status-danger',
+    returned: 'bg-status-safe/10 text-status-safe border-status-safe',
     discarded: 'bg-muted text-muted-foreground border-muted-foreground',
 };
 
@@ -246,7 +247,7 @@ export default function WithdrawnProducts() {
             doc.text(`Descartados: ${stats.byStatus.discarded}`, 14, 63);
             doc.text(`Quantidade Total Retirada: ${stats.totalQuantityWithdrawn}`, 14, 69);
             doc.text(`Quantidade Total Retornada: ${stats.totalQuantityReturned}`, 14, 75);
-            doc.text(`Perda Estimada: R$ ${stats.estimatedLoss.toLocaleString('pt-BR')}`, 14, 81);
+            doc.text(`Perda Estimada: ${formatCurrency(stats.estimatedLoss)}`, 14, 81);
         }
 
         let yPos = 95;
@@ -426,7 +427,7 @@ export default function WithdrawnProducts() {
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-sm font-medium text-muted-foreground mb-1">Perda Estimada</p>
-                                        <p className="text-2xl font-bold">R$ {stats.estimatedLoss.toLocaleString('pt-BR')}</p>
+                                        <p className="text-2xl font-bold">{formatCurrency(stats.estimatedLoss)}</p>
                                     </div>
                                     <div className="p-3 rounded-xl bg-status-danger/10">
                                         <AlertCircle className="w-6 h-6 text-status-danger" />

@@ -51,7 +51,13 @@ describe('Lotes', () => {
         }
 
         const { body: stats } = await client.get('/batches/stats').expect(200);
-        expect(stats).toEqual({ total: 4, byStatus: { expired: 1, danger: 1, warning: 1, safe: 1 } });
+        // Em risco: vencido, até 30 dias e até 90 dias. O lote de 200 dias fica fora.
+        const { body: risky } = await client.get('/batches').expect(200);
+        const expected = risky.data
+            .filter((batch: any) => batch.status !== 'safe')
+            .reduce((sum: number, batch: any) => sum + batch.quantity * batch.product.averageCost, 0);
+        expect(expected).toBeGreaterThan(0);
+        expect(stats).toEqual({ total: 4, valueAtRisk: expected, byStatus: { expired: 1, danger: 1, warning: 1, safe: 1 } });
 
         const { body: page } = await client.get('/batches?limit=3&page=2').expect(200);
         expect(page.data).toHaveLength(1);

@@ -173,12 +173,20 @@ describe('BatchService', () => {
                 .mockResolvedValueOnce(10)  // expired
                 .mockResolvedValueOnce(20)  // danger
                 .mockResolvedValueOnce(30); // warning
+            const query = {
+                innerJoin: jest.fn().mockReturnThis(),
+                select: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                getRawOne: jest.fn().mockResolvedValue({ cost: '150.50' }),
+            };
+            batchRepository.createQueryBuilder = jest.fn().mockReturnValue(query);
 
             const result = await service.getStats(mockTenantId, mockStoreId, 'employee', mockUserId);
 
             expect(batchRepository.count).toHaveBeenCalledTimes(4);
             expect(result).toBeDefined();
             expect(result.total).toBe(100);
+            expect(result.valueAtRisk).toBe(150.5);
             expect(result.byStatus.expired).toBe(10);
             expect(result.byStatus.danger).toBe(20);
             expect(result.byStatus.warning).toBe(30);

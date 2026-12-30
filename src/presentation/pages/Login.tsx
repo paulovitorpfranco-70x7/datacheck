@@ -24,7 +24,7 @@ const Login = () => {
   const from = (location.state as { from?: Location } | null)?.from?.pathname || '/dashboard';
 
   const appUrl = useMemo(() => {
-    return window.location.origin;
+    return new URL(import.meta.env.BASE_URL, window.location.origin).href;
   }, []);
 
   const qrCodeUrl = useMemo(() => {

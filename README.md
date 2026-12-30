@@ -30,7 +30,11 @@ npm run demo
 
 Abra `http://localhost:8080`. Os dados são fictícios e voltam ao início quando a página é recarregada.
 
-<!-- Telas da demonstração -->
+![Controle de validades: lotes ordenados por vencimento, com cor por situação](docs/telas/controle-de-validades.png)
+
+| Painel do gerente | Produtos retirados |
+| --- | --- |
+| ![Painel do gerente com valor em risco, curva ABC e vencimentos por mês](docs/telas/painel-do-gerente.png) | ![Histórico de retiradas com motivo, situação e perda estimada](docs/telas/produtos-retirados.png) |
 
 ## Arquitetura
 

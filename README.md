@@ -19,14 +19,16 @@ Trabalho com varejo farmacêutico desde 2007. Medicamento vencido na prateleira 
 
 ## Ver funcionando
 
-Precisa só de Node 24, sem banco nem servidor:
+**[Abrir a demonstração](https://paulovitorpfranco-70x7.github.io/datacheck/)**: entre como gerente, supervisora ou vendedora, sem senha.
+
+Para rodar no seu computador, precisa só de Node 24, sem banco nem servidor:
 
 ```bash
 npm ci
 npm run demo
 ```
 
-Abra `http://localhost:8080` e entre como gerente, supervisora ou vendedora. Os dados são fictícios e voltam ao início quando a página é recarregada.
+Abra `http://localhost:8080`. Os dados são fictícios e voltam ao início quando a página é recarregada.
 
 <!-- Telas da demonstração -->
 
